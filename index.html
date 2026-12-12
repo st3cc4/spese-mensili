@@ -77,9 +77,7 @@
             <div class="card">
                 <div class="card-title-row">
                     <h3 id="form-expense-title" style="margin: 0;">Aggiungi Nuova Spesa</h3>
-                    <button type="button" id="voice-expense-btn" class="btn-voice" title="Detta importo e categoria">🎤 Voce</button>
                 </div>
-                <div id="voice-status" class="voice-status hidden"></div>
 
                 <form id="expense-form">
                     <input type="hidden" id="edit-expense-id">
@@ -105,7 +103,11 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="btn-primary">Salva Spesa</button>
+                    <div class="expense-actions-row">
+                        <button type="submit" class="btn-primary btn-save-flex">Salva Spesa</button>
+                        <button type="button" id="voice-expense-btn" class="btn-voice" title="Detta importo e categoria">🎤 Voce</button>
+                    </div>
+                    <div id="voice-status" class="voice-status hidden"></div>
                     <button type="button" id="cancel-edit-btn" class="btn-secondary hidden">Annulla Modifica</button>
                 </form>
             </div>
