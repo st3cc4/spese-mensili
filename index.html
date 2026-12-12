@@ -39,13 +39,13 @@
                 <button id="logout-btn" class="btn-logout">Esci</button>
             </header>
 
-            <!-- Data Stipendio & Impostazioni -->
+            <!-- Data Stipendio & Nuova Entrata -->
             <div class="card">
                 <div class="salary-header-row">
                     <label for="salary-date" class="salary-label">Data Stipendio</label>
                     <div class="salary-controls">
                         <input type="date" id="salary-date" class="bold-input">
-                        <button type="button" id="open-salary-modal" class="btn-icon-gear" title="Imposta Stipendio ed Extra">⚙️</button>
+                        <button type="button" id="open-income-modal" class="btn-icon-gear" title="Nuova Entrata">+</button>
                     </div>
                 </div>
             </div>
@@ -138,22 +138,31 @@
         </nav>
     </div>
 
-    <!-- Modale Stipendio ed Extra -->
-    <div id="salary-modal" class="modal-overlay hidden">
+    <!-- Pop-up Nuova Entrata -->
+    <div id="income-modal" class="modal-overlay hidden">
         <div class="modal-card">
-            <h3>Imposta Stipendio ed Extra</h3>
-            <div class="form-group">
-                <label for="modal-salary-base">Stipendio Base (€)</label>
-                <input type="text" id="modal-salary-base" inputmode="decimal" placeholder="Es. 1500">
-            </div>
-            <div class="form-group">
-                <label for="modal-salary-extra">Extra (puoi scrivere una somma es. 100 + 50)</label>
-                <input type="text" id="modal-salary-extra" placeholder="Es. 0">
-            </div>
-            <div class="modal-actions">
-                <button type="button" id="save-salary-modal-btn" class="btn-success">Salva</button>
-                <button type="button" id="close-salary-modal" class="btn-secondary">Chiudi</button>
-            </div>
+            <h3>Aggiungi Nuova Entrata</h3>
+            <form id="income-form">
+                <div class="form-group">
+                    <label for="income-amount">Importo (€)</label>
+                    <input type="text" id="income-amount" inputmode="decimal" required placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label for="income-date">Data</label>
+                    <input type="date" id="income-date" required>
+                </div>
+                <div class="form-group">
+                    <label for="income-category">Categoria</label>
+                    <div style="position: relative;">
+                        <input type="text" id="income-category" autocomplete="off" required placeholder="Es. Stipendio, Extra, Rimborso...">
+                        <div id="income-category-dropdown" class="hidden"></div>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="submit" id="save-income-modal-btn" class="btn-success">Salva</button>
+                    <button type="button" id="close-income-modal" class="btn-secondary" style="margin-top: 0;">Annulla</button>
+                </div>
+            </form>
         </div>
     </div>
 
