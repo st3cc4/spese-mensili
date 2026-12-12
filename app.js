@@ -521,7 +521,6 @@ async function saveExpenseRecord({ id = "", amount, date, rawCategory }) {
     refreshStoricoFrame();
 }
 
-// Parsing frasi vocali es. "1.20 Caffè", "Caffè 1.20", "8 euro Action", "Action 8 euro"
 function parseVoiceExpenseTranscript(transcript) {
     if (!transcript) return null;
 
@@ -532,18 +531,13 @@ function parseVoiceExpenseTranscript(transcript) {
         .replace(/\s+/g, " ")
         .trim();
 
-    // Gestisce espressioni tipo "1 euro e 20" -> "1.20"
     text = text.replace(/(\d+)\s+e\s+(\d{1,2})\b/g, "$1.$2");
 
-    // Cerca numeri decimali o interi (con punto o virgola)
     const numberMatches = [...text.matchAll(/\d+(?:[.,]\d+)?/g)];
     if (numberMatches.length === 0) return null;
 
-    // Prende il primo importo riconosciuto (o somma se ci sono più numeri separati da spazio)
     let amount = 0;
     if (numberMatches.length > 1) {
-        // Se la frase sembra "1 e 20" o "8 e 50" già normalizzata, numberMatches ha 1 elemento;
-        // se ci sono due numeri distinti li sommiamo, altrimenti prendiamo il primo.
         amount = numberMatches.reduce((acc, m) => acc + (parseFloat(m[0].replace(',', '.')) || 0), 0);
     } else {
         amount = parseFloat(numberMatches[0][0].replace(',', '.')) || 0;
@@ -551,7 +545,6 @@ function parseVoiceExpenseTranscript(transcript) {
 
     if (amount <= 0) return null;
 
-    // Rimuove i numeri per estrarre la categoria
     let categoryPart = text
         .replace(/\d+(?:[.,]\d+)?/g, " ")
         .replace(/\be\b/gi, " ")
@@ -787,49 +780,32 @@ function calculateDashboard() {
         .reduce((sum, e) => sum + e.amount, 0);
     document.getElementById('spent-today').innerText = `€ ${spentToday.toFixed(2)}`;
 
-    if (!salaryData.nextDate) {
-        document.getElementById('days-left').innerText = "0";
-        document.getElementById('salary-residue').innerText = "€ 0.00";
-        document.getElementById('daily-budget').innerText = "€ 0.00";
-        return;
+    let diffDays = 0;
+    if (salaryData.nextDate) {
+        const nextSalaryParts = salaryData.nextDate.split('-');
+        if (nextSalaryParts.length === 3) {
+            const nextSalary = new Date(parseInt(nextSalaryParts[0]), parseInt(nextSalaryParts[1]) - 1, parseInt(nextSalaryParts[2]));
+            nextSalary.setHours(0, 0, 0, 0);
+
+            const todayDateObj = new Date(year, parseInt(month) - 1, parseInt(day));
+            todayDateObj.setHours(0, 0, 0, 0);
+
+            const diffTime = nextSalary - todayDateObj;
+            diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        }
     }
 
-    const nextSalaryParts = salaryData.nextDate.split('-');
-    const nextSalary = new Date(parseInt(nextSalaryParts[0]), parseInt(nextSalaryParts[1]) - 1, parseInt(nextSalaryParts[2]));
-    nextSalary.setHours(0,0,0,0);
+    const daysLeftDisplay = diffDays > 0 ? diffDays : 0;
+    document.getElementById('days-left').innerText = String(daysLeftDisplay);
 
-    const todayDateObj = new Date(year, parseInt(month) - 1, parseInt(day));
-    todayDateObj.setHours(0,0,0,0);
-
-    const diffTime = nextSalary - todayDateObj;
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    
-    document.getElementById('days-left').innerText = diffDays > 0 ? diffDays : 0;
-
-    const lastSalaryDate = new Date(nextSalary);
-    lastSalaryDate.setMonth(lastSalaryDate.getMonth() - 1);
-    lastSalaryDate.setHours(0,0,0,0);
-
-    const startOfCurrentMonth = new Date(year, parseInt(month) - 1, 1);
-    startOfCurrentMonth.setHours(0,0,0,0);
-
-    const effectiveStartDate = lastSalaryDate < startOfCurrentMonth ? lastSalaryDate : startOfCurrentMonth;
-
-    const currentPeriodExpenses = expenses.filter(e => {
-        if (!e.date) return false;
-        const p = e.date.split('-');
-        if (p.length !== 3) return false;
-        const expDate = new Date(parseInt(p[0]), parseInt(p[1]) - 1, parseInt(p[2]));
-        expDate.setHours(0,0,0,0);
-        return expDate >= effectiveStartDate && expDate <= todayDateObj;
-    }).reduce((sum, e) => sum + e.amount, 0);
-
+    // Calcolo senza alcuna restrizione di periodo: considera tutte le spese registrate per l'utente
+    const allExpensesSum = expenses.reduce((sum, e) => sum + e.amount, 0);
     const totalIncome = (salaryData.base || 0) + (salaryData.extra || 0);
-    const residue = totalIncome - currentPeriodExpenses;
+    const residue = totalIncome - allExpensesSum;
     document.getElementById('salary-residue').innerText = `€ ${residue.toFixed(2)}`;
 
-    const daysRemaining = diffDays > 0 ? diffDays : 1;
-    const dailyBudget = residue > 0 ? (residue / daysRemaining) : 0;
+    const divisorDays = daysLeftDisplay > 0 ? daysLeftDisplay : 1;
+    const dailyBudget = residue > 0 ? (residue / divisorDays) : 0;
     document.getElementById('daily-budget').innerText = `€ ${dailyBudget.toFixed(2)}`;
 }
 
