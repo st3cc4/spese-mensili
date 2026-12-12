@@ -129,12 +129,14 @@ body {
 }
 
 .btn-icon-gear {
-    background: #3b5998;
+    background: #28a745;
     color: #fff;
     border: none;
     border-radius: 6px;
-    padding: 8px 10px;
-    font-size: 15px;
+    padding: 6px 12px;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.1;
     cursor: pointer;
 }
 
@@ -216,7 +218,8 @@ select {
     cursor: pointer;
 }
 
-#category-dropdown {
+#category-dropdown,
+#income-category-dropdown {
     position: absolute;
     top: 100%;
     left: 0;
