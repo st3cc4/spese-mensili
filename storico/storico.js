@@ -4,15 +4,10 @@ import {
 } from "../firebase-config.js";
 
 let allExpenses = [];
+let allIncomes = [];
 let currentUser = null;
 let currentUserEmail = "";
 let lastAppliedUserKey = null;
-
-// Caricate interamente da Firestore (collezione "config" -> campo "entrateMensili")
-let monthlyIncomeByOwner = {
-    paolo: {},
-    elena: {}
-};
 
 function getIsoWeekString(dateObj) {
     const d = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
@@ -69,24 +64,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const day = String(now.getDate()).padStart(2, '0');
 
     const filterType = document.getElementById('filter-type');
-    if (filterType) {
-        filterType.value = 'day';
-    }
+    if (filterType) filterType.value = 'day';
 
     const dayInput = document.getElementById('select-day');
-    if (dayInput) {
-        dayInput.value = `${year}-${month}-${day}`;
-    }
+    if (dayInput) dayInput.value = `${year}-${month}-${day}`;
 
     const monthInput = document.getElementById('select-month');
-    if (monthInput) {
-        monthInput.value = `${year}-${month}`;
-    }
+    if (monthInput) monthInput.value = `${year}-${month}`;
 
     const weekInput = document.getElementById('select-week');
-    if (weekInput) {
-        weekInput.value = getIsoWeekString(now);
-    }
+    if (weekInput) weekInput.value = getIsoWeekString(now);
 
     const yearSelect = document.getElementById('select-year');
     if (yearSelect) {
@@ -186,11 +173,12 @@ onAuthStateChanged(auth, async (user) => {
         currentUserEmail = "";
         lastAppliedUserKey = null;
         allExpenses = [];
+        allIncomes = [];
         applyFilters();
     }
 });
 
-function resolveExpenseOwner(data, user) {
+function resolveRecordOwner(data, user) {
     const possibleFields = [
         data.owner, data.utente, data.nome, data.account, data.user,
         data.userEmail, data.email, data.autore, data.creatoDa
@@ -204,9 +192,9 @@ function resolveExpenseOwner(data, user) {
         }
     }
 
-    const expUserId = (data.userId || "").toString().trim();
+    const recUserId = (data.userId || "").toString().trim();
     const emailToCheck = user?.email || currentUserEmail;
-    if (user && expUserId && expUserId === user.uid) {
+    if (user && recUserId && recUserId === user.uid) {
         return isUserElenaByEmail(emailToCheck) ? "elena" : "paolo";
     }
 
@@ -233,59 +221,31 @@ function normalizeDateString(rawDate) {
     return "";
 }
 
-async function loadConfigSalaries() {
-    monthlyIncomeByOwner = { paolo: {}, elena: {} };
-    try {
-        const configSnap = await getDocs(collection(db, "config"));
-        configSnap.forEach(docSnap => {
-            const data = docSnap.data();
-            const ownerField = (data.owner || data.utente || data.nome || data.email || "").toString().toLowerCase();
-            const isElenaDoc = ownerField.includes("ele") ||
-                (currentUser && isUserElenaByEmail(currentUser.email) && docSnap.id === currentUser.uid);
-
-            const targetOwner = isElenaDoc ? "elena" : "paolo";
-
-            if (data.entrateMensili && typeof data.entrateMensili === "object") {
-                for (const [ym, entry] of Object.entries(data.entrateMensili)) {
-                    const tot = entry.totale !== undefined
-                        ? parseFloat(entry.totale) || 0
-                        : (parseFloat((entry.stipendio || 0).toString().replace(',', '.')) || 0) +
-                          (parseFloat((entry.extra || 0).toString().replace(',', '.')) || 0);
-                    monthlyIncomeByOwner[targetOwner][ym] = tot;
-                }
-            }
-        });
-    } catch (e) {
-        console.error("Errore caricamento entrate mensili da config:", e);
-    }
-}
-
-// Restituisce sempre il totale complessivo delle entrate salvate su Firestore per l'account selezionato
-function getTotalSavedIncomeForOwner(owner) {
-    const map = monthlyIncomeByOwner[owner] || {};
-    return Object.values(map).reduce((sum, val) => sum + (parseFloat(val) || 0), 0);
-}
-
 async function loadStoricoData() {
     try {
-        await loadConfigSalaries();
-
-        const querySnapshot = await getDocs(collection(db, "spese"));
+        const expSnapshot = await getDocs(collection(db, "spese"));
         allExpenses = [];
-
-        querySnapshot.forEach((docSnap) => {
+        expSnapshot.forEach((docSnap) => {
             const data = docSnap.data();
-            const expUserId = data.userId || "";
-            const owner = resolveExpenseOwner(data, currentUser);
-            const cleanDate = normalizeDateString(data.data || data.date || "");
-
-            allExpenses.push({ 
-                id: docSnap.id, 
+            allExpenses.push({
+                id: docSnap.id,
                 amount: parseFloat((data.importo || data.amount || 0).toString().replace(',', '.')) || 0,
-                date: cleanDate,
+                date: normalizeDateString(data.data || data.date || ""),
                 category: data.categoria || data.category || "Altro",
-                userId: expUserId,
-                owner: owner
+                owner: resolveRecordOwner(data, currentUser)
+            });
+        });
+
+        const incSnapshot = await getDocs(collection(db, "entrate"));
+        allIncomes = [];
+        incSnapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            allIncomes.push({
+                id: docSnap.id,
+                amount: parseFloat((data.importo || data.amount || 0).toString().replace(',', '.')) || 0,
+                date: normalizeDateString(data.data || data.date || ""),
+                category: data.categoria || data.category || "Entrata",
+                owner: resolveRecordOwner(data, currentUser)
             });
         });
 
@@ -354,9 +314,11 @@ function applyFilters() {
     });
 
     const totalExpenses = filtered.reduce((sum, e) => sum + e.amount, 0);
-    let totalIncome = 0;
-    if (showPaolo) totalIncome += getTotalSavedIncomeForOwner('paolo');
-    if (showElena) totalIncome += getTotalSavedIncomeForOwner('elena');
+
+    // Somma tutte le entrate salvate nella collezione "entrate" per gli account spuntati (nessuna restrizione di periodo)
+    const totalIncome = allIncomes
+        .filter(inc => (inc.owner === 'elena' && showElena) || (inc.owner !== 'elena' && showPaolo))
+        .reduce((sum, inc) => sum + inc.amount, 0);
 
     const balance = totalIncome - totalExpenses;
 
