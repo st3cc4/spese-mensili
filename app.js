@@ -6,44 +6,29 @@ import {
 
 let currentUser = null;
 let categories = [];
+let incomeCategories = [];
 let expenses = [];
-let salaryData = { nextDate: "", base: 0, extra: 0, extraExpression: "" };
-
-const PAOLO_INITIAL_2026 = {
-    "2026-01": { stipendio: 1733.19, extra: 112, extraExpression: "112" },
-    "2026-02": { stipendio: 1895.23, extra: 136, extraExpression: "136" },
-    "2026-03": { stipendio: 1163.78, extra: 8, extraExpression: "8" },
-    "2026-04": { stipendio: 1327.81, extra: 16, extraExpression: "16" },
-    "2026-05": { stipendio: 1562.19, extra: 72, extraExpression: "72" },
-    "2026-06": { stipendio: 1149.45, extra: 0, extraExpression: "0" },
-    "2026-07": { stipendio: 2864.79, extra: 0, extraExpression: "0" },
-    "2026-08": { stipendio: 1369.93, extra: 30, extraExpression: "30" },
-    "2026-09": { stipendio: 1512.63, extra: 90, extraExpression: "90" },
-    "2026-10": { stipendio: 1415.57, extra: 20, extraExpression: "20" },
-    "2026-11": { stipendio: 1473.15, extra: 60, extraExpression: "60" },
-    "2026-12": { stipendio: 0, extra: 0, extraExpression: "0" }
-};
-
-const ELENA_INITIAL_2026 = {
-    "2026-11": { stipendio: 1048.71, extra: 0, extraExpression: "0" }
-};
+let incomes = [];
+let nextSalaryDate = "";
 
 const todayLocal = new Date();
 const year = todayLocal.getFullYear();
 const month = String(todayLocal.getMonth() + 1).padStart(2, '0');
 const day = String(todayLocal.getDate()).padStart(2, '0');
 const todayStr = `${year}-${month}-${day}`;
-const currentYearMonth = `${year}-${month}`;
 
 const expenseDateEl = document.getElementById('expense-date');
 if (expenseDateEl) expenseDateEl.value = todayStr;
+
+const incomeDateEl = document.getElementById('income-date');
+if (incomeDateEl) incomeDateEl.value = todayStr;
 
 function isUserElena(user) {
     if (!user || !user.email) return false;
     return user.email.toLowerCase().includes("ele");
 }
 
-function resolveExpenseOwner(data, user) {
+function resolveRecordOwner(data, user) {
     const possibleFields = [
         data.owner, data.utente, data.nome, data.account, data.user,
         data.userEmail, data.email, data.autore, data.creatoDa
@@ -57,8 +42,8 @@ function resolveExpenseOwner(data, user) {
         }
     }
 
-    const expUserId = (data.userId || "").toString().trim();
-    if (user && expUserId && expUserId === user.uid) {
+    const recUserId = (data.userId || "").toString().trim();
+    if (user && recUserId && recUserId === user.uid) {
         return isUserElena(user) ? "elena" : "paolo";
     }
 
@@ -67,6 +52,10 @@ function resolveExpenseOwner(data, user) {
 
 function getCategoryFieldKey() {
     return isUserElena(currentUser) ? "categorie_elena" : "categorie_paolo";
+}
+
+function getIncomeCategoryFieldKey() {
+    return isUserElena(currentUser) ? "categorie_entrate_elena" : "categorie_entrate_paolo";
 }
 
 function notifyStoricoActiveUser() {
@@ -97,7 +86,7 @@ function showDashboardView() {
     btnStorico.style.color = '#666';
     
     checkPendingEditFromStorage();
-    loadExpenses();
+    loadExpensesAndIncomes();
 }
 
 function showStoricoView() {
@@ -187,63 +176,12 @@ if (logoutBtn) {
     logoutBtn.addEventListener('click', () => signOut(auth));
 }
 
-async function ensureFirestoreMonthlySeed(userDocRef, existingData) {
-    const elena = isUserElena(currentUser);
-    const ownerRole = elena ? "elena" : "paolo";
-    const initialMap = elena ? ELENA_INITIAL_2026 : PAOLO_INITIAL_2026;
-    const existingMonthly = (existingData.entrateMensili && typeof existingData.entrateMensili === "object")
-        ? existingData.entrateMensili
-        : {};
-
-    let changed = false;
-    const mergedMonthly = { ...existingMonthly };
-
-    if (!existingData.seed2026Completed) {
-        for (const [ym, entry] of Object.entries(initialMap)) {
-            if (!mergedMonthly[ym]) {
-                const stip = parseFloat(entry.stipendio) || 0;
-                const ext = parseFloat(entry.extra) || 0;
-                mergedMonthly[ym] = {
-                    stipendio: stip,
-                    extra: ext,
-                    extraExpression: entry.extraExpression || String(ext),
-                    totale: stip + ext
-                };
-                changed = true;
-            }
-        }
-    }
-
-    const activeMonthData = mergedMonthly[currentYearMonth];
-    const updatedPayload = {
-        ...existingData,
-        owner: ownerRole,
-        email: currentUser?.email || existingData.email || "",
-        entrateMensili: mergedMonthly,
-        seed2026Completed: true
-    };
-
-    if (activeMonthData && (existingData.stipendio === undefined || existingData.stipendio === "" || existingData.stipendio === 0)) {
-        updatedPayload.stipendio = activeMonthData.stipendio;
-        updatedPayload.extra = activeMonthData.extra;
-        updatedPayload.extraExpression = activeMonthData.extraExpression;
-        changed = true;
-    }
-
-    if (changed || !existingData.entrateMensili || !existingData.seed2026Completed) {
-        await setDoc(userDocRef, updatedPayload);
-        return updatedPayload;
-    }
-
-    return existingData;
-}
-
 async function loadUserData() {
-    await loadSalaryAndCategories();
-    await loadExpenses();
+    await loadConfigData();
+    await loadExpensesAndIncomes();
 }
 
-async function loadSalaryAndCategories() {
+async function loadConfigData() {
     try {
         const userDocRef = doc(db, "config", currentUser.uid);
         let docSnap = await getDoc(userDocRef);
@@ -258,43 +196,31 @@ async function loadSalaryAndCategories() {
         }
 
         const catKey = getCategoryFieldKey();
+        const incCatKey = getIncomeCategoryFieldKey();
         const legacyCatKey = "categorie";
 
-        let rawData = docSnap.exists() ? docSnap.data() : {};
-        rawData = await ensureFirestoreMonthlySeed(userDocRef, rawData);
+        if (docSnap.exists()) {
+            const data = docSnap.data();
+            nextSalaryDate = data.dataProssimoStipendio || "";
 
-        salaryData.nextDate = rawData.dataProssimoStipendio || "";
-        const monthEntry = rawData.entrateMensili && rawData.entrateMensili[currentYearMonth];
+            const salaryDateInput = document.getElementById('salary-date');
+            if (salaryDateInput) salaryDateInput.value = nextSalaryDate;
 
-        const baseVal = monthEntry !== undefined
-            ? parseFloat((monthEntry.stipendio || 0).toString().replace(',', '.')) || 0
-            : parseFloat((rawData.stipendio || 0).toString().replace(',', '.')) || 0;
+            const rawCategories = data[catKey] || data[legacyCatKey] || [];
+            categories = Array.from(new Set(rawCategories.map(c => formatCategoryName(c)).filter(Boolean)))
+                .sort((a, b) => a.localeCompare(b, 'it', { sensitivity: 'base' }));
 
-        const extraVal = monthEntry !== undefined
-            ? parseFloat((monthEntry.extra || 0).toString().replace(',', '.')) || 0
-            : parseFloat((rawData.extra || 0).toString().replace(',', '.')) || 0;
+            const rawIncCats = data[incCatKey] || ["Stipendio", "Extra", "Rimborso"];
+            incomeCategories = Array.from(new Set(rawIncCats.map(c => formatCategoryName(c)).filter(Boolean)))
+                .sort((a, b) => a.localeCompare(b, 'it', { sensitivity: 'base' }));
+        } else {
+            nextSalaryDate = "";
+            categories = [];
+            incomeCategories = ["Stipendio", "Extra", "Rimborso"];
+        }
 
-        const extraExpr = monthEntry !== undefined
-            ? (monthEntry.extraExpression || String(extraVal))
-            : (rawData.extraExpression || (rawData.extra !== undefined ? rawData.extra.toString() : "0"));
-
-        salaryData.base = baseVal;
-        salaryData.extra = extraVal;
-        salaryData.extraExpression = extraExpr;
-
-        const salaryDateInput = document.getElementById('salary-date');
-        const modalSalaryBase = document.getElementById('modal-salary-base');
-        const modalSalaryExtra = document.getElementById('modal-salary-extra');
-
-        if (salaryDateInput) salaryDateInput.value = salaryData.nextDate;
-        if (modalSalaryBase) modalSalaryBase.value = baseVal || "";
-        if (modalSalaryExtra) modalSalaryExtra.value = extraExpr;
-
-        let rawCategories = rawData[catKey] || rawData[legacyCatKey] || [];
-        let normalizedSet = new Set(rawCategories.map(c => formatCategoryName(c)));
-        categories = Array.from(normalizedSet).sort((a, b) => a.localeCompare(b, 'it', { sensitivity: 'base' }));
-
-        setupCategoryAutocomplete();
+        setupCategoryAutocomplete('expense-category', 'category-dropdown', () => categories);
+        setupCategoryAutocomplete('income-category', 'income-category-dropdown', () => incomeCategories);
     } catch (e) {
         console.error("Errore caricamento impostazioni:", e);
     }
@@ -303,77 +229,87 @@ async function loadSalaryAndCategories() {
 const salaryDateEl = document.getElementById('salary-date');
 if (salaryDateEl) {
     salaryDateEl.addEventListener('change', async () => {
-        const nextDate = salaryDateEl.value;
-        salaryData.nextDate = nextDate;
-
+        nextSalaryDate = salaryDateEl.value;
         const docRef = doc(db, "config", currentUser.uid);
         const docSnap = await getDoc(docRef);
-        let currentData = docSnap.exists() ? docSnap.data() : {};
-        
-        currentData.dataProssimoStipendio = nextDate;
+        const currentData = docSnap.exists() ? docSnap.data() : {};
+        currentData.dataProssimoStipendio = nextSalaryDate;
         await setDoc(docRef, currentData);
         calculateDashboard();
     });
 }
 
-const salaryModal = document.getElementById('salary-modal');
-const openSalaryModalBtn = document.getElementById('open-salary-modal');
-const closeSalaryModalBtn = document.getElementById('close-salary-modal');
+// Pop-up Nuova Entrata (pulsante "+")
+const incomeModal = document.getElementById('income-modal');
+const openIncomeModalBtn = document.getElementById('open-income-modal');
+const closeIncomeModalBtn = document.getElementById('close-income-modal');
+const incomeForm = document.getElementById('income-form');
 
-if (openSalaryModalBtn && salaryModal) {
-    openSalaryModalBtn.addEventListener('click', () => salaryModal.classList.remove('hidden'));
+if (openIncomeModalBtn && incomeModal) {
+    openIncomeModalBtn.addEventListener('click', () => {
+        document.getElementById('income-amount').value = "";
+        document.getElementById('income-date').value = todayStr;
+        document.getElementById('income-category').value = "";
+        incomeModal.classList.remove('hidden');
+        document.getElementById('income-amount').focus();
+    });
 }
-if (closeSalaryModalBtn && salaryModal) {
-    closeSalaryModalBtn.addEventListener('click', () => salaryModal.classList.add('hidden'));
+
+if (closeIncomeModalBtn && incomeModal) {
+    closeIncomeModalBtn.addEventListener('click', () => {
+        incomeModal.classList.add('hidden');
+    });
 }
 
-const saveSalaryModalBtn = document.getElementById('save-salary-modal-btn');
-if (saveSalaryModalBtn) {
-    saveSalaryModalBtn.addEventListener('click', async () => {
-        const baseRaw = document.getElementById('modal-salary-base').value.trim().replace(',', '.');
-        const base = parseFloat(baseRaw) || 0;
-        const extraInput = document.getElementById('modal-salary-extra').value.trim();
-
-        let evaluatedExtra = 0;
-        try {
-            const normalizedExtra = extraInput.replace(',', '.');
-            const sanitized = normalizedExtra.replace(/[^0-9+\-.\s]/g, '');
-            evaluatedExtra = sanitized ? eval(sanitized) : 0;
-        } catch (err) {
-            alert("Formato extra non valido.");
+if (incomeForm) {
+    incomeForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) {
+            alert("Devi effettuare l'accesso per salvare un'entrata.");
             return;
         }
 
-        salaryData.base = base;
-        salaryData.extra = evaluatedExtra;
-        salaryData.extraExpression = extraInput;
+        const amountRaw = document.getElementById('income-amount').value.trim().replace(',', '.');
+        const amount = parseFloat(amountRaw) || 0;
+        const date = document.getElementById('income-date').value || todayStr;
+        const rawCategory = document.getElementById('income-category').value.trim();
 
-        const docRef = doc(db, "config", currentUser.uid);
-        const docSnap = await getDoc(docRef);
-        let currentData = docSnap.exists() ? docSnap.data() : {};
-        
-        const monthlyMap = (currentData.entrateMensili && typeof currentData.entrateMensili === "object")
-            ? { ...currentData.entrateMensili }
-            : {};
+        if (amount <= 0) {
+            alert("Inserisci un importo valido maggiore di zero.");
+            return;
+        }
 
-        monthlyMap[currentYearMonth] = {
-            stipendio: base,
-            extra: evaluatedExtra,
-            extraExpression: extraInput,
-            totale: base + evaluatedExtra
-        };
+        const formattedCategory = formatCategoryName(rawCategory);
+        if (!formattedCategory) {
+            alert("Inserisci o seleziona una categoria per l'entrata.");
+            return;
+        }
 
-        currentData.stipendio = base;
-        currentData.extra = evaluatedExtra;
-        currentData.extraExpression = extraInput;
-        currentData.entrateMensili = monthlyMap;
-        currentData.owner = isUserElena(currentUser) ? "elena" : "paolo";
-        currentData.email = currentUser?.email || currentData.email || "";
+        if (!incomeCategories.includes(formattedCategory)) {
+            incomeCategories.push(formattedCategory);
+            incomeCategories.sort((a, b) => a.localeCompare(b, 'it', { sensitivity: 'base' }));
+            const docRef = doc(db, "config", currentUser.uid);
+            const docSnap = await getDoc(docRef);
+            const currentData = docSnap.exists() ? docSnap.data() : {};
+            currentData[getIncomeCategoryFieldKey()] = incomeCategories;
+            await setDoc(docRef, currentData);
+        }
 
-        await setDoc(docRef, currentData);
-        salaryModal.classList.add('hidden');
-        alert(`Dati stipendio ed extra per ${currentYearMonth} salvati su Firestore!`);
-        calculateDashboard();
+        const isElena = isUserElena(currentUser);
+        const ownerName = isElena ? "elena" : "paolo";
+
+        await addDoc(collection(db, "entrate"), {
+            importo: amount,
+            data: date,
+            categoria: formattedCategory,
+            userId: currentUser.uid,
+            owner: ownerName,
+            utente: isElena ? "Elena" : "Paolo",
+            timestamp: new Date()
+        });
+
+        incomeModal.classList.add('hidden');
+        await loadExpensesAndIncomes();
         refreshStoricoFrame();
     });
 }
@@ -383,10 +319,8 @@ function formatCategoryName(str) {
     str = str.trim();
     const words = str.split(/\s+/);
     if (words.length === 0) return "";
-    
     const firstWord = words[0];
-    const capitalizedFirst = firstWord.charAt(0).toUpperCase() + firstWord.slice(1).toLowerCase();
-    words[0] = capitalizedFirst;
+    words[0] = firstWord.charAt(0).toUpperCase() + firstWord.slice(1).toLowerCase();
     return words.join(" ");
 }
 
@@ -399,9 +333,9 @@ function formatDateToEu(dateStr) {
     return dateStr;
 }
 
-function setupCategoryAutocomplete() {
-    const input = document.getElementById('expense-category');
-    const dropdown = document.getElementById('category-dropdown');
+function setupCategoryAutocomplete(inputId, dropdownId, getListFn) {
+    const input = document.getElementById(inputId);
+    const dropdown = document.getElementById(dropdownId);
     if (!input || !dropdown) return;
 
     function renderDropdown(filteredList) {
@@ -423,21 +357,21 @@ function setupCategoryAutocomplete() {
         dropdown.classList.remove('hidden');
     }
 
-    input.onfocus = () => {
-        renderDropdown(categories);
-    };
+    input.addEventListener('focus', () => {
+        renderDropdown(getListFn());
+    });
 
-    input.oninput = (e) => {
+    input.addEventListener('input', (e) => {
         const val = e.target.value.toLowerCase();
-        const filtered = categories.filter(c => c.toLowerCase().includes(val));
+        const filtered = getListFn().filter(c => c.toLowerCase().includes(val));
         renderDropdown(filtered);
-    };
+    });
 
-    document.onclick = (e) => {
+    document.addEventListener('click', (e) => {
         if (!input.contains(e.target) && !dropdown.contains(e.target)) {
             dropdown.classList.add('hidden');
         }
-    };
+    });
 }
 
 const deleteCategoryBtn = document.getElementById('delete-category-btn');
@@ -456,7 +390,6 @@ if (deleteCategoryBtn) {
             if (confirm(`Vuoi davvero eliminare la categoria "${targetCat}"?`)) {
                 categories.splice(index, 1);
                 await saveCategoriesToFirebase();
-                setupCategoryAutocomplete();
                 document.getElementById('expense-category').value = '';
                 alert(`Categoria "${targetCat}" eliminata con successo.`);
             }
@@ -469,10 +402,8 @@ if (deleteCategoryBtn) {
 async function saveCategoriesToFirebase() {
     const docRef = doc(db, "config", currentUser.uid);
     const docSnap = await getDoc(docRef);
-    let currentData = docSnap.exists() ? docSnap.data() : {};
-    
-    const catKey = getCategoryFieldKey();
-    currentData[catKey] = categories;
+    const currentData = docSnap.exists() ? docSnap.data() : {};
+    currentData[getCategoryFieldKey()] = categories;
     await setDoc(docRef, currentData);
 }
 
@@ -495,7 +426,6 @@ async function saveExpenseRecord({ id = "", amount, date, rawCategory }) {
         categories.push(formattedCategory);
         categories.sort((a, b) => a.localeCompare(b, 'it', { sensitivity: 'base' }));
         await saveCategoriesToFirebase();
-        setupCategoryAutocomplete();
     }
 
     const isElena = isUserElena(currentUser);
@@ -517,7 +447,7 @@ async function saveExpenseRecord({ id = "", amount, date, rawCategory }) {
     }
 
     resetForm();
-    await loadExpenses();
+    await loadExpensesAndIncomes();
     refreshStoricoFrame();
 }
 
@@ -545,7 +475,7 @@ function parseVoiceExpenseTranscript(transcript) {
 
     if (amount <= 0) return null;
 
-    let categoryPart = text
+    const categoryPart = text
         .replace(/\d+(?:[.,]\d+)?/g, " ")
         .replace(/\be\b/gi, " ")
         .replace(/\s+/g, " ")
@@ -553,8 +483,7 @@ function parseVoiceExpenseTranscript(transcript) {
 
     if (!categoryPart) return null;
 
-    const formattedCategory = formatCategoryName(categoryPart);
-    return { amount, category: formattedCategory };
+    return { amount, category: formatCategoryName(categoryPart) };
 }
 
 function setupVoiceExpenseRecognition() {
@@ -659,35 +588,53 @@ function setupVoiceExpenseRecognition() {
 
 setupVoiceExpenseRecognition();
 
-async function loadExpenses() {
+async function loadExpensesAndIncomes() {
     try {
-        const q = collection(db, "spese");
-        const querySnapshot = await getDocs(q);
-        expenses = [];
         const elenaLogged = isUserElena(currentUser);
         const expectedOwner = elenaLogged ? "elena" : "paolo";
 
-        querySnapshot.forEach((docSnap) => {
+        const expSnapshot = await getDocs(collection(db, "spese"));
+        expenses = [];
+        expSnapshot.forEach((docSnap) => {
             const data = docSnap.data();
-            const expUserId = data.userId || "";
-            const expOwner = resolveExpenseOwner(data, currentUser);
-            
-            const belongsToUser = (expOwner === expectedOwner) || (expUserId === currentUser.uid);
+            const recUserId = data.userId || "";
+            const recOwner = resolveRecordOwner(data, currentUser);
+            const belongsToUser = (recOwner === expectedOwner) || (recUserId === currentUser.uid);
 
             if (belongsToUser) {
-                expenses.push({ 
-                    id: docSnap.id, 
+                expenses.push({
+                    id: docSnap.id,
                     amount: parseFloat((data.importo || data.amount || 0).toString().replace(',', '.')) || 0,
                     date: data.data || data.date,
                     category: data.categoria || data.category,
-                    owner: expOwner
+                    owner: recOwner
                 });
             }
         });
+
+        const incSnapshot = await getDocs(collection(db, "entrate"));
+        incomes = [];
+        incSnapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            const recUserId = data.userId || "";
+            const recOwner = resolveRecordOwner(data, currentUser);
+            const belongsToUser = (recOwner === expectedOwner) || (recUserId === currentUser.uid);
+
+            if (belongsToUser) {
+                incomes.push({
+                    id: docSnap.id,
+                    amount: parseFloat((data.importo || data.amount || 0).toString().replace(',', '.')) || 0,
+                    date: data.data || data.date,
+                    category: data.categoria || data.category || "Entrata",
+                    owner: recOwner
+                });
+            }
+        });
+
         renderExpenses();
-        calculateDashboard(); 
+        calculateDashboard();
     } catch (e) {
-        console.error("Errore caricamento spese:", e);
+        console.error("Errore caricamento spese ed entrate:", e);
     }
 }
 
@@ -769,7 +716,7 @@ function resetForm() {
 window.deleteExpense = async (id) => {
     if (confirm("Vuoi cancellare questa spesa?")) {
         await deleteDoc(doc(db, "spese", id));
-        await loadExpenses();
+        await loadExpensesAndIncomes();
         refreshStoricoFrame();
     }
 };
@@ -781,8 +728,8 @@ function calculateDashboard() {
     document.getElementById('spent-today').innerText = `€ ${spentToday.toFixed(2)}`;
 
     let diffDays = 0;
-    if (salaryData.nextDate) {
-        const nextSalaryParts = salaryData.nextDate.split('-');
+    if (nextSalaryDate) {
+        const nextSalaryParts = nextSalaryDate.split('-');
         if (nextSalaryParts.length === 3) {
             const nextSalary = new Date(parseInt(nextSalaryParts[0]), parseInt(nextSalaryParts[1]) - 1, parseInt(nextSalaryParts[2]));
             nextSalary.setHours(0, 0, 0, 0);
@@ -798,9 +745,8 @@ function calculateDashboard() {
     const daysLeftDisplay = diffDays > 0 ? diffDays : 0;
     document.getElementById('days-left').innerText = String(daysLeftDisplay);
 
-    // Calcolo senza alcuna restrizione di periodo: considera tutte le spese registrate per l'utente
-    const allExpensesSum = expenses.reduce((sum, e) => sum + e.amount, 0);
-    const totalIncome = (salaryData.base || 0) + (salaryData.extra || 0);
+    const totalIncome = incomes.reduce((sum, inc) => sum + inc.amount, 0);
+    const allExpensesSum = expenses.reduce((sum, exp) => sum + exp.amount, 0);
     const residue = totalIncome - allExpensesSum;
     document.getElementById('salary-residue').innerText = `€ ${residue.toFixed(2)}`;
 
