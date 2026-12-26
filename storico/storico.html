@@ -4,117 +4,107 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Storico Spese</title>
-    <link rel="stylesheet" href="stile-storico.css">
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="storico.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/it.js"></script>
 </head>
 <body>
-
-    <header style="display: flex; justify-content: space-between; align-items: center; max-width: 600px; margin: 0 auto 20px auto; padding: 0 15px;">
-        <h1 style="margin: 0; color: #3b5998; font-size: 22px;">Storico</h1>
-        <button id="logout-btn-storico" style="background: #dc3545; color: white; border: none; padding: 6px 12px; border-radius: 4px; font-size: 12px; cursor: pointer;">Esci</button>
-    </header>
-
     <div class="container">
-        <!-- Cerca Spesa -->
-        <div class="card">
-            <h3>Cerca spesa</h3>
-            <div class="filter-group-horizontal" style="margin-bottom: 0; position: relative;">
-                <label>Filtra testo</label>
-                <div style="flex: 1; position: relative;">
-                    <input type="text" id="search-input" autocomplete="off" placeholder="Es. Benzina o 11.00" class="bold-input">
-                    <div id="search-dropdown" class="hidden"></div>
-                </div>
-            </div>
-        </div>
+        <header class="app-header">
+            <h1>Storico</h1>
+            <button id="logout-btn-storico" class="btn-logout">Esci</button>
+        </header>
 
-        <!-- Seleziona Periodo -->
+        <!-- Filtri di Ricerca e Account -->
         <div class="card">
-            <h3>Seleziona periodo</h3>
+            <h3>Filtri</h3>
             
-            <div class="account-filter-container">
-                <label style="font-size: 14px; color: #3b5998; font-weight: bold; margin-bottom: 0;">Account:</label>
+            <div class="account-checkboxes">
                 <label class="checkbox-label">
-                    <input type="checkbox" id="chk-user1"> Paolo
+                    <input type="checkbox" id="chk-user1" checked>
+                    <span>Paolo</span>
                 </label>
                 <label class="checkbox-label">
-                    <input type="checkbox" id="chk-user2"> Elena
+                    <input type="checkbox" id="chk-user2">
+                    <span>Elena</span>
                 </label>
             </div>
 
-            <div class="filter-group-horizontal">
-                <label>Tipo di filtro</label>
-                <select id="filter-type" class="bold-input">
-                    <option value="day" selected>Giorno</option>
-                    <option value="week">Settimana</option>
-                    <option value="month">Mese</option>
-                    <option value="year">Anno</option>
-                    <option value="custom">Personalizzato</option>
-                </select>
-            </div>
-
-            <div id="selector-day-container" class="filter-group-horizontal">
-                <label>Giorno</label>
-                <input type="date" id="select-day" class="bold-input">
-            </div>
-
-            <div id="selector-month-container" class="filter-group-horizontal hidden">
-                <label>Mese</label>
-                <input type="month" id="select-month" class="bold-input">
-            </div>
-
-            <div id="selector-week-container" class="filter-group-horizontal hidden">
-                <label>Settimana</label>
-                <input type="week" id="select-week" class="bold-input">
-            </div>
-
-            <div id="selector-year-container" class="filter-group-horizontal hidden">
-                <label>Anno</label>
-                <select id="select-year" class="bold-input"></select>
-            </div>
-
-            <div id="custom-date-container" class="filter-group-horizontal hidden">
-                <label>Intervallo</label>
-                <input type="text" id="date-range-picker" placeholder="Inizio -> Fine" class="bold-input">
-            </div>
-        </div>
-
-        <!-- Risultati Periodo & Bilancio -->
-        <div class="card">
-            <h3>Risultati periodo</h3>
-            
-            <div class="metric-grid" style="margin-bottom: 10px;">
-                <div class="metric-box-row">
-                    <span class="metric-label">Entrate</span>
-                    <strong id="filter-income-val" class="income-amount">€ 0.00</strong>
+            <div class="filter-row">
+                <div class="form-group flex-1">
+                    <label for="filter-type">Periodo</label>
+                    <select id="filter-type">
+                        <option value="day">Giorno</option>
+                        <option value="week">Settimana</option>
+                        <option value="month">Mese</option>
+                        <option value="year">Anno</option>
+                        <option value="custom">Intervallo</option>
+                    </select>
                 </div>
-                <div class="metric-box-row">
-                    <span class="metric-label">Uscite</span>
-                    <strong id="filter-total-val" class="expense-amount">€ 0.00</strong>
+
+                <div id="selector-day-container" class="form-group flex-1">
+                    <label for="select-day">Data</label>
+                    <input type="date" id="select-day">
+                </div>
+
+                <div id="selector-week-container" class="form-group flex-1 hidden">
+                    <label for="select-week">Settimana</label>
+                    <input type="week" id="select-week">
+                </div>
+
+                <div id="selector-month-container" class="form-group flex-1 hidden">
+                    <label for="select-month">Mese</label>
+                    <input type="month" id="select-month">
+                </div>
+
+                <div id="selector-year-container" class="form-group flex-1 hidden">
+                    <label for="select-year">Anno</label>
+                    <select id="select-year"></select>
                 </div>
             </div>
 
-            <!-- Bilancio -->
-            <div class="metric-box-row" style="margin-bottom: 16px; background-color: #e9ecef; padding: 12px 10px;">
-                <span class="metric-label" style="font-size: 14px;">Bilancio</span>
-                <strong id="filter-balance" style="font-size: 20px; white-space: nowrap;">€ 0.00</strong>
+            <div id="custom-date-container" class="form-group hidden">
+                <label for="date-range-picker">Intervallo date</label>
+                <input type="text" id="date-range-picker" placeholder="Seleziona inizio e fine...">
             </div>
 
-            <h3>Totali per categoria</h3>
-            <div id="category-totals-list" style="margin-top: 8px;"></div>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="search-input">Cerca</label>
+                <input type="text" id="search-input" placeholder="Categoria, importo, data o tipo...">
+            </div>
         </div>
 
-        <!-- Dettaglio Spese -->
+        <!-- Riepilogo Filtrato -->
         <div class="card">
-            <h3>Dettaglio spese</h3>
+            <h3>Riepilogo Periodo</h3>
+            <div class="summary-grid">
+                <div class="summary-box">
+                    <span class="summary-label">Entrate</span>
+                    <strong id="filter-income-val" class="summary-value amount-entrata">€ 0.00</strong>
+                </div>
+                <div class="summary-box">
+                    <span class="summary-label">Uscite</span>
+                    <strong id="filter-total-val" class="summary-value amount-uscita">€ 0.00</strong>
+                </div>
+                <div class="summary-box summary-box-full">
+                    <span class="summary-label">Saldo</span>
+                    <strong id="filter-balance" class="summary-value">€ 0.00</strong>
+                </div>
+            </div>
+
+            <h4 class="section-subtitle">Totali per Categoria</h4>
+            <div id="category-totals-list"></div>
+        </div>
+
+        <!-- Elenco Movimenti -->
+        <div class="card">
+            <h3>Movimenti</h3>
             <div id="filtered-expenses-list"></div>
         </div>
-
-        <!-- Firma personalizzata -->
-        <div style="text-align: right; font-weight: bold; font-style: italic; color: #0000ff; font-size: 15px; margin-top: 15px; margin-bottom: 10px;">Created by STECCA</div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-    <script src="https://npmcdn.com/flatpickr/dist/l10n/it.js"></script>
     <script type="module" src="storico.js"></script>
 </body>
 </html>
