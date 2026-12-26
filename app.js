@@ -158,7 +158,7 @@ function checkPendingEditFromStorage() {
         document.getElementById('expense-category').value = localStorage.getItem('edit_category');
         setSelectedMovementType(localStorage.getItem('edit_type') || "uscita");
 
-        document.getElementById('form-expense-title').innerText = "Modifica Movimento";
+        document.getElementById('form-expense-title').innerText = "Modifica";
         document.getElementById('cancel-edit-btn').classList.remove('hidden');
 
         localStorage.removeItem('edit_id');
@@ -491,7 +491,7 @@ function setupVoiceExpenseRecognition() {
     recognition.onstart = () => {
         isListening = true;
         voiceBtn.classList.add('listening');
-        voiceBtn.innerText = "⏹️ Ascolto...";
+        voiceBtn.innerHTML = "⏹️<br>Stop";
         statusEl.classList.remove('hidden');
         statusEl.style.color = '#3b5998';
         statusEl.innerText = 'Di\' ad esempio: "1.20 Caffè" oppure "8 euro Action"...';
@@ -549,7 +549,7 @@ function setupVoiceExpenseRecognition() {
     recognition.onend = () => {
         isListening = false;
         voiceBtn.classList.remove('listening');
-        voiceBtn.innerText = "🎤 Voce";
+        voiceBtn.innerHTML = "🎤<br>Voce";
     };
 }
 
@@ -679,7 +679,7 @@ window.editMovement = (id, collectionName) => {
     document.getElementById('expense-category').value = item.category;
     setSelectedMovementType(item.type);
 
-    document.getElementById('form-expense-title').innerText = "Modifica Movimento";
+    document.getElementById('form-expense-title').innerText = "Modifica";
     document.getElementById('cancel-edit-btn').classList.remove('hidden');
 };
 
@@ -695,7 +695,7 @@ function resetForm() {
     document.getElementById('expense-date').value = todayStr;
     setSelectedMovementType("uscita");
 
-    document.getElementById('form-expense-title').innerText = "Aggiungi Nuova Spesa";
+    document.getElementById('form-expense-title').innerText = "Aggiungi Nuova";
     document.getElementById('cancel-edit-btn').classList.add('hidden');
 }
 
