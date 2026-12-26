@@ -116,7 +116,7 @@ body {
 
 .expense-actions-row {
     display: flex;
-    gap: 10px;
+    gap: 8px;
     align-items: stretch;
     margin-top: 6px;
 }
@@ -125,6 +125,43 @@ body {
     flex: 1;
     min-height: 64px;
     font-size: 16px;
+}
+
+.btn-photo-square {
+    flex: 0 0 auto;
+    width: auto;
+    aspect-ratio: 1 / 1;
+    min-width: 64px;
+    min-height: 64px;
+    background: #d97706;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-shadow: 0 3px 8px rgba(217, 119, 6, 0.28);
+    transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.btn-photo-square:hover {
+    background: #b45309;
+}
+
+.btn-photo-square:active {
+    transform: scale(0.97);
+}
+
+.btn-photo-square:disabled {
+    opacity: 0.65;
+    cursor: wait;
 }
 
 .btn-voice-square {
@@ -137,8 +174,8 @@ body {
     color: #fff;
     border: none;
     border-radius: 10px;
-    padding: 8px 12px;
-    font-size: 14px;
+    padding: 8px 10px;
+    font-size: 13px;
     font-weight: 700;
     line-height: 1.2;
     cursor: pointer;
