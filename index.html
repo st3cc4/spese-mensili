@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#3b5998">
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
 
@@ -113,8 +114,11 @@
                         </div>
                     </div>
 
+                    <input type="file" id="receipt-photo-input" accept="image/*" capture="environment" class="hidden">
+
                     <div class="expense-actions-row">
                         <button type="submit" id="save-movement-btn" class="btn-primary btn-save-fill">Salva</button>
+                        <button type="button" id="photo-expense-btn" class="btn-photo-square" title="Scatta o importa foto scontrino">📷<br>Foto</button>
                         <button type="button" id="voice-expense-btn" class="btn-voice-square" title="Detta importo e categoria">🎤<br>Voce</button>
                     </div>
                     <div id="voice-status" class="voice-status hidden"></div>
