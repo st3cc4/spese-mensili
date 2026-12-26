@@ -20,6 +20,15 @@ body {
     padding: 0 15px;
 }
 
+.bottom-credit-auth {
+    text-align: center;
+    font-weight: bold;
+    font-style: italic;
+    color: #0000ff;
+    font-size: 15px;
+    margin-top: 15px;
+}
+
 .container {
     max-width: 600px;
     margin: 0 auto;
@@ -69,50 +78,80 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
     margin-bottom: 12px;
+}
+
+.type-radios {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.radio-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 20px;
+    border: 1px solid #ced4da;
+    background: #f8f9fa;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+}
+
+.radio-pill input[type="radio"] {
+    accent-color: #3b5998;
+    cursor: pointer;
 }
 
 .expense-actions-row {
     display: flex;
     gap: 10px;
     align-items: stretch;
-    margin-top: 4px;
+    margin-top: 6px;
 }
 
-.btn-save-flex {
-    flex: 1.4;
+.btn-save-compact {
+    flex: 0.95;
+    padding: 12px 14px;
+    min-height: 46px;
+    font-size: 15px;
 }
 
-.btn-voice {
-    flex: 1;
+.btn-voice-large {
+    flex: 1.45;
     background: #0d9488;
     color: #fff;
     border: none;
     border-radius: 8px;
-    padding: 13px 16px;
-    font-size: 16px;
+    padding: 16px 18px;
+    font-size: 18px;
     font-weight: 700;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    min-height: 46px;
-    box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
+    gap: 8px;
+    min-height: 56px;
+    box-shadow: 0 3px 8px rgba(13, 148, 136, 0.3);
     transition: background-color 0.2s ease, transform 0.1s ease;
 }
 
-.btn-voice:hover {
+.btn-voice-large:hover {
     background: #0f766e;
 }
 
-.btn-voice:active {
+.btn-voice-large:active {
     transform: scale(0.98);
 }
 
-.btn-voice.listening {
+.btn-voice-large.listening {
     background: #dc3545;
-    box-shadow: 0 2px 8px rgba(220, 53, 69, 0.35);
+    box-shadow: 0 3px 10px rgba(220, 53, 69, 0.38);
     animation: pulse-voice 1.2s infinite;
 }
 
@@ -149,18 +188,6 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
-}
-
-.btn-icon-gear {
-    background: #28a745;
-    color: #fff;
-    border: none;
-    border-radius: 6px;
-    padding: 6px 12px;
-    font-size: 18px;
-    font-weight: 700;
-    line-height: 1.1;
-    cursor: pointer;
 }
 
 .metric-grid {
@@ -241,8 +268,7 @@ select {
     cursor: pointer;
 }
 
-#category-dropdown,
-#income-category-dropdown {
+#category-dropdown {
     position: absolute;
     top: 100%;
     left: 0;
@@ -273,7 +299,7 @@ select {
     background: #3b5998;
     color: #fff;
     border: none;
-    padding: 13px 16px;
+    padding: 12px 16px;
     border-radius: 8px;
     font-size: 15px;
     font-weight: 700;
@@ -292,18 +318,6 @@ select {
     font-weight: 600;
     cursor: pointer;
     margin-top: 8px;
-}
-
-.btn-success {
-    background: #28a745;
-    color: #fff;
-    border: none;
-    padding: 10px 16px;
-    border-radius: 6px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    flex: 1;
 }
 
 .expense-item {
@@ -335,6 +349,14 @@ select {
     gap: 6px;
 }
 
+.amount-uscita {
+    color: #dc3545;
+}
+
+.amount-entrata {
+    color: #28a745;
+}
+
 .btn-edit {
     background: #ffc107;
     border: none;
@@ -361,8 +383,9 @@ select {
     background: #fff;
     border-top: 1px solid #dee2e6;
     display: flex;
-    justify-content: space-around;
+    justify-content: space-between;
     align-items: center;
+    padding: 0 12px;
     z-index: 40;
 }
 
@@ -377,6 +400,7 @@ select {
     font-weight: 600;
     color: #666;
     cursor: pointer;
+    min-width: 72px;
 }
 
 .nav-btn.active {
@@ -387,28 +411,11 @@ select {
     font-size: 20px;
 }
 
-.modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.5);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 15px;
-    z-index: 50;
-}
-
-.modal-card {
-    background: #fff;
-    border-radius: 10px;
-    padding: 18px;
-    width: 100%;
-    max-width: 420px;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.2);
-}
-
-.modal-actions {
-    display: flex;
-    gap: 10px;
-    margin-top: 14px;
+.nav-credit {
+    font-size: 15px;
+    font-weight: bold;
+    font-style: italic;
+    color: #0000ff;
+    text-align: center;
+    white-space: nowrap;
 }
