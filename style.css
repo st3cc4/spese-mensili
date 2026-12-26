@@ -74,28 +74,30 @@ body {
     font-size: 17px;
 }
 
-.movement-top-bar {
+.movement-header-row {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     align-items: center;
-    margin-bottom: 8px;
+    gap: 8px;
+    margin-bottom: 12px;
 }
 
 .movement-title {
-    margin: 0 0 12px 0;
+    margin: 0 !important;
+    white-space: nowrap;
 }
 
 .type-radios {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
 }
 
 .radio-pill {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 5px 12px;
+    gap: 4px;
+    padding: 5px 10px;
     border-radius: 20px;
     border: 1px solid #ced4da;
     background: #f8f9fa;
@@ -109,6 +111,7 @@ body {
 .radio-pill input[type="radio"] {
     accent-color: #3b5998;
     cursor: pointer;
+    margin: 0;
 }
 
 .expense-actions-row {
@@ -118,41 +121,45 @@ body {
     margin-top: 6px;
 }
 
-.btn-save-compact {
-    flex: 0.95;
-    padding: 12px 14px;
-    min-height: 46px;
-    font-size: 15px;
+.btn-save-fill {
+    flex: 1;
+    min-height: 64px;
+    font-size: 16px;
 }
 
-.btn-voice-large {
-    flex: 1.45;
+.btn-voice-square {
+    flex: 0 0 auto;
+    width: auto;
+    aspect-ratio: 1 / 1;
+    min-width: 64px;
+    min-height: 64px;
     background: #0d9488;
     color: #fff;
     border: none;
-    border-radius: 8px;
-    padding: 16px 18px;
-    font-size: 18px;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 14px;
     font-weight: 700;
+    line-height: 1.2;
     cursor: pointer;
     display: inline-flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    min-height: 56px;
+    text-align: center;
     box-shadow: 0 3px 8px rgba(13, 148, 136, 0.3);
     transition: background-color 0.2s ease, transform 0.1s ease;
 }
 
-.btn-voice-large:hover {
+.btn-voice-square:hover {
     background: #0f766e;
 }
 
-.btn-voice-large:active {
-    transform: scale(0.98);
+.btn-voice-square:active {
+    transform: scale(0.97);
 }
 
-.btn-voice-large.listening {
+.btn-voice-square.listening {
     background: #dc3545;
     box-shadow: 0 3px 10px rgba(220, 53, 69, 0.38);
     animation: pulse-voice 1.2s infinite;
@@ -307,7 +314,6 @@ select {
     font-size: 15px;
     font-weight: 700;
     cursor: pointer;
-    min-height: 46px;
 }
 
 .btn-secondary {
