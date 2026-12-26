@@ -6,9 +6,7 @@ import {
 
 let currentUser = null;
 let categories = [];
-let incomeCategories = [];
-let expenses = [];
-let incomes = [];
+let movements = [];
 let nextSalaryDate = "";
 
 const todayLocal = new Date();
@@ -21,12 +19,19 @@ const yearStartStr = `${year}-01-01`;
 const expenseDateEl = document.getElementById('expense-date');
 if (expenseDateEl) expenseDateEl.value = todayStr;
 
-const incomeDateEl = document.getElementById('income-date');
-if (incomeDateEl) incomeDateEl.value = todayStr;
-
 function isUserElena(user) {
     if (!user || !user.email) return false;
     return user.email.toLowerCase().includes("ele");
+}
+
+function getOwnerSlug(user) {
+    return isUserElena(user) ? "elena" : "paolo";
+}
+
+function getYearlyCollectionName(dateStr, user) {
+    const cleanDate = normalizeDateString(dateStr) || todayStr;
+    const recYear = cleanDate.slice(0, 4) || String(year);
+    return `movimenti_${recYear}_${getOwnerSlug(user)}`;
 }
 
 function resolveRecordOwner(data, user) {
@@ -45,7 +50,7 @@ function resolveRecordOwner(data, user) {
 
     const recUserId = (data.userId || "").toString().trim();
     if (user && recUserId && recUserId === user.uid) {
-        return isUserElena(user) ? "elena" : "paolo";
+        return getOwnerSlug(user);
     }
 
     return "paolo";
@@ -71,12 +76,23 @@ function normalizeDateString(rawDate) {
     return "";
 }
 
-function getCategoryFieldKey() {
-    return isUserElena(currentUser) ? "categorie_elena" : "categorie_paolo";
+function getSelectedMovementType() {
+    const entrataEl = document.getElementById('type-entrata');
+    return (entrataEl && entrataEl.checked) ? "entrata" : "uscita";
 }
 
-function getIncomeCategoryFieldKey() {
-    return isUserElena(currentUser) ? "categorie_entrate_elena" : "categorie_entrate_paolo";
+function setSelectedMovementType(type) {
+    const uscitaEl = document.getElementById('type-uscita');
+    const entrataEl = document.getElementById('type-entrata');
+    if (type === "entrata" && entrataEl) {
+        entrataEl.checked = true;
+    } else if (uscitaEl) {
+        uscitaEl.checked = true;
+    }
+}
+
+function getCategoryFieldKey() {
+    return isUserElena(currentUser) ? "categorie_elena" : "categorie_paolo";
 }
 
 function notifyStoricoActiveUser() {
@@ -101,23 +117,19 @@ function showDashboardView() {
     document.getElementById('view-dashboard').classList.remove('hidden');
     document.getElementById('view-storico').classList.add('hidden');
     
-    const btnDash = document.getElementById('nav-btn-dashboard');
-    const btnStorico = document.getElementById('nav-btn-storico');
-    btnDash.style.color = '#3b5998';
-    btnStorico.style.color = '#666';
+    document.getElementById('nav-btn-dashboard').classList.add('active');
+    document.getElementById('nav-btn-storico').classList.remove('active');
     
     checkPendingEditFromStorage();
-    loadExpensesAndIncomes();
+    loadMovements();
 }
 
 function showStoricoView() {
     document.getElementById('view-dashboard').classList.add('hidden');
     document.getElementById('view-storico').classList.remove('hidden');
     
-    const btnDash = document.getElementById('nav-btn-dashboard');
-    const btnStorico = document.getElementById('nav-btn-storico');
-    btnDash.style.color = '#666';
-    btnStorico.style.color = '#3b5998';
+    document.getElementById('nav-btn-dashboard').classList.remove('active');
+    document.getElementById('nav-btn-storico').classList.add('active');
 
     notifyStoricoActiveUser();
     refreshStoricoFrame();
@@ -140,17 +152,21 @@ function checkPendingEditFromStorage() {
     const editId = localStorage.getItem('edit_id');
     if (editId) {
         document.getElementById('edit-expense-id').value = editId;
+        document.getElementById('edit-expense-collection').value = localStorage.getItem('edit_collection') || "";
         document.getElementById('expense-amount').value = localStorage.getItem('edit_amount');
         document.getElementById('expense-date').value = localStorage.getItem('edit_date');
         document.getElementById('expense-category').value = localStorage.getItem('edit_category');
+        setSelectedMovementType(localStorage.getItem('edit_type') || "uscita");
 
-        document.getElementById('form-expense-title').innerText = "Modifica Spesa Storico";
+        document.getElementById('form-expense-title').innerText = "Modifica Movimento";
         document.getElementById('cancel-edit-btn').classList.remove('hidden');
 
         localStorage.removeItem('edit_id');
+        localStorage.removeItem('edit_collection');
         localStorage.removeItem('edit_amount');
         localStorage.removeItem('edit_date');
         localStorage.removeItem('edit_category');
+        localStorage.removeItem('edit_type');
     }
 }
 
@@ -199,7 +215,7 @@ if (logoutBtn) {
 
 async function loadUserData() {
     await loadConfigData();
-    await loadExpensesAndIncomes();
+    await loadMovements();
 }
 
 async function loadConfigData() {
@@ -217,7 +233,6 @@ async function loadConfigData() {
         }
 
         const catKey = getCategoryFieldKey();
-        const incCatKey = getIncomeCategoryFieldKey();
         const legacyCatKey = "categorie";
 
         if (docSnap.exists()) {
@@ -230,18 +245,12 @@ async function loadConfigData() {
             const rawCategories = data[catKey] || data[legacyCatKey] || [];
             categories = Array.from(new Set(rawCategories.map(c => formatCategoryName(c)).filter(Boolean)))
                 .sort((a, b) => a.localeCompare(b, 'it', { sensitivity: 'base' }));
-
-            const rawIncCats = data[incCatKey] || ["Stipendio", "Extra", "Rimborso"];
-            incomeCategories = Array.from(new Set(rawIncCats.map(c => formatCategoryName(c)).filter(Boolean)))
-                .sort((a, b) => a.localeCompare(b, 'it', { sensitivity: 'base' }));
         } else {
             nextSalaryDate = "";
             categories = [];
-            incomeCategories = ["Stipendio", "Extra", "Rimborso"];
         }
 
-        setupCategoryAutocomplete('expense-category', 'category-dropdown', () => categories);
-        setupCategoryAutocomplete('income-category', 'income-category-dropdown', () => incomeCategories);
+        setupCategoryAutocomplete();
     } catch (e) {
         console.error("Errore caricamento impostazioni:", e);
     }
@@ -257,81 +266,6 @@ if (salaryDateEl) {
         currentData.dataProssimoStipendio = nextSalaryDate;
         await setDoc(docRef, currentData);
         calculateDashboard();
-    });
-}
-
-// Pop-up Nuova Entrata (pulsante "+")
-const incomeModal = document.getElementById('income-modal');
-const openIncomeModalBtn = document.getElementById('open-income-modal');
-const closeIncomeModalBtn = document.getElementById('close-income-modal');
-const incomeForm = document.getElementById('income-form');
-
-if (openIncomeModalBtn && incomeModal) {
-    openIncomeModalBtn.addEventListener('click', () => {
-        document.getElementById('income-amount').value = "";
-        document.getElementById('income-date').value = todayStr;
-        document.getElementById('income-category').value = "";
-        incomeModal.classList.remove('hidden');
-        document.getElementById('income-amount').focus();
-    });
-}
-
-if (closeIncomeModalBtn && incomeModal) {
-    closeIncomeModalBtn.addEventListener('click', () => {
-        incomeModal.classList.add('hidden');
-    });
-}
-
-if (incomeForm) {
-    incomeForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!currentUser) {
-            alert("Devi effettuare l'accesso per salvare un'entrata.");
-            return;
-        }
-
-        const amountRaw = document.getElementById('income-amount').value.trim().replace(',', '.');
-        const amount = parseFloat(amountRaw) || 0;
-        const date = normalizeDateString(document.getElementById('income-date').value) || todayStr;
-        const rawCategory = document.getElementById('income-category').value.trim();
-
-        if (amount <= 0) {
-            alert("Inserisci un importo valido maggiore di zero.");
-            return;
-        }
-
-        const formattedCategory = formatCategoryName(rawCategory);
-        if (!formattedCategory) {
-            alert("Inserisci o seleziona una categoria per l'entrata.");
-            return;
-        }
-
-        if (!incomeCategories.includes(formattedCategory)) {
-            incomeCategories.push(formattedCategory);
-            incomeCategories.sort((a, b) => a.localeCompare(b, 'it', { sensitivity: 'base' }));
-            const docRef = doc(db, "config", currentUser.uid);
-            const docSnap = await getDoc(docRef);
-            const currentData = docSnap.exists() ? docSnap.data() : {};
-            currentData[getIncomeCategoryFieldKey()] = incomeCategories;
-            await setDoc(docRef, currentData);
-        }
-
-        const isElena = isUserElena(currentUser);
-        const ownerName = isElena ? "elena" : "paolo";
-
-        await addDoc(collection(db, "entrate"), {
-            importo: amount,
-            data: date,
-            categoria: formattedCategory,
-            userId: currentUser.uid,
-            owner: ownerName,
-            utente: isElena ? "Elena" : "Paolo",
-            timestamp: new Date()
-        });
-
-        incomeModal.classList.add('hidden');
-        await loadExpensesAndIncomes();
-        refreshStoricoFrame();
     });
 }
 
@@ -354,9 +288,9 @@ function formatDateToEu(dateStr) {
     return dateStr;
 }
 
-function setupCategoryAutocomplete(inputId, dropdownId, getListFn) {
-    const input = document.getElementById(inputId);
-    const dropdown = document.getElementById(dropdownId);
+function setupCategoryAutocomplete() {
+    const input = document.getElementById('expense-category');
+    const dropdown = document.getElementById('category-dropdown');
     if (!input || !dropdown) return;
 
     function renderDropdown(filteredList) {
@@ -379,12 +313,12 @@ function setupCategoryAutocomplete(inputId, dropdownId, getListFn) {
     }
 
     input.addEventListener('focus', () => {
-        renderDropdown(getListFn());
+        renderDropdown(categories);
     });
 
     input.addEventListener('input', (e) => {
         const val = e.target.value.toLowerCase();
-        const filtered = getListFn().filter(c => c.toLowerCase().includes(val));
+        const filtered = categories.filter(c => c.toLowerCase().includes(val));
         renderDropdown(filtered);
     });
 
@@ -428,15 +362,16 @@ async function saveCategoriesToFirebase() {
     await setDoc(docRef, currentData);
 }
 
-async function saveExpenseRecord({ id = "", amount, date, rawCategory }) {
+async function saveMovementRecord({ id = "", sourceCollection = "", amount, date, rawCategory, type = "uscita" }) {
     if (!currentUser) {
-        alert("Devi effettuare l'accesso per salvare una spesa.");
+        alert("Devi effettuare l'accesso per salvare un movimento.");
         return;
     }
 
     const parsedAmount = parseFloat((amount || 0).toString().replace(',', '.')) || 0;
     const cleanDate = normalizeDateString(date) || todayStr;
     const formattedCategory = formatCategoryName(rawCategory);
+    const movementType = type === "entrata" ? "entrata" : "uscita";
 
     if (!formattedCategory) {
         alert("Specifica una categoria valida.");
@@ -450,25 +385,33 @@ async function saveExpenseRecord({ id = "", amount, date, rawCategory }) {
     }
 
     const isElena = isUserElena(currentUser);
-    const ownerName = isElena ? "elena" : "paolo";
-    const data = { 
-        importo: parsedAmount, 
-        data: cleanDate, 
-        categoria: formattedCategory, 
-        userId: currentUser.uid, 
+    const ownerName = getOwnerSlug(currentUser);
+    const targetCollection = getYearlyCollectionName(cleanDate, currentUser);
+
+    const payload = {
+        importo: parsedAmount,
+        data: cleanDate,
+        categoria: formattedCategory,
+        tipo: movementType,
+        userId: currentUser.uid,
         owner: ownerName,
         utente: isElena ? "Elena" : "Paolo",
-        timestamp: new Date() 
+        timestamp: new Date()
     };
 
-    if (id) {
-        await updateDoc(doc(db, "spese", id), data);
+    if (id && sourceCollection) {
+        if (sourceCollection === targetCollection) {
+            await updateDoc(doc(db, targetCollection, id), payload);
+        } else {
+            await deleteDoc(doc(db, sourceCollection, id));
+            await addDoc(collection(db, targetCollection), payload);
+        }
     } else {
-        await addDoc(collection(db, "spese"), data);
+        await addDoc(collection(db, targetCollection), payload);
     }
 
     resetForm();
-    await loadExpensesAndIncomes();
+    await loadMovements();
     refreshStoricoFrame();
 }
 
@@ -566,24 +509,27 @@ function setupVoiceExpenseRecognition() {
             return;
         }
 
+        const selectedType = getSelectedMovementType();
         document.getElementById('expense-amount').value = parsed.amount.toFixed(2);
         document.getElementById('expense-date').value = todayStr;
         document.getElementById('expense-category').value = parsed.category;
 
         try {
-            await saveExpenseRecord({
+            await saveMovementRecord({
                 id: "",
+                sourceCollection: "",
                 amount: parsed.amount,
                 date: todayStr,
-                rawCategory: parsed.category
+                rawCategory: parsed.category,
+                type: selectedType
             });
             const ownerLabel = isUserElena(currentUser) ? "Elena" : "Paolo";
             statusEl.style.color = '#28a745';
-            statusEl.innerText = `Salvata spesa di € ${parsed.amount.toFixed(2)} (${parsed.category}) per ${ownerLabel}!`;
+            statusEl.innerText = `Salvata ${selectedType} di € ${parsed.amount.toFixed(2)} (${parsed.category}) per ${ownerLabel}!`;
         } catch (err) {
-            console.error("Errore salvataggio spesa vocale:", err);
+            console.error("Errore salvataggio vocale:", err);
             statusEl.style.color = '#dc3545';
-            statusEl.innerText = "Errore durante il salvataggio della spesa vocale.";
+            statusEl.innerText = "Errore durante il salvataggio vocale.";
         }
     };
 
@@ -609,80 +555,91 @@ function setupVoiceExpenseRecognition() {
 
 setupVoiceExpenseRecognition();
 
-async function loadExpensesAndIncomes() {
+async function fetchCollectionMovements(collectionName, defaultType, ownerFallback) {
+    const results = [];
     try {
-        const elenaLogged = isUserElena(currentUser);
-        const expectedOwner = elenaLogged ? "elena" : "paolo";
-
-        const expSnapshot = await getDocs(collection(db, "spese"));
-        expenses = [];
-        expSnapshot.forEach((docSnap) => {
+        const snap = await getDocs(collection(db, collectionName));
+        snap.forEach((docSnap) => {
             const data = docSnap.data();
-            const recUserId = data.userId || "";
-            const recOwner = resolveRecordOwner(data, currentUser);
-            const belongsToUser = (recOwner === expectedOwner) || (recUserId === currentUser.uid);
+            const rawTipo = (data.tipo || data.type || defaultType || "uscita").toString().toLowerCase();
+            const tipo = rawTipo.includes("entr") ? "entrata" : "uscita";
+            results.push({
+                id: docSnap.id,
+                collectionName,
+                amount: parseFloat((data.importo || data.amount || 0).toString().replace(',', '.')) || 0,
+                date: normalizeDateString(data.data || data.date || ""),
+                category: data.categoria || data.category || (tipo === "entrata" ? "Entrata" : "Spesa"),
+                type: tipo,
+                owner: resolveRecordOwner(data, currentUser) || ownerFallback
+            });
+        });
+    } catch (e) {
+        // Ignora collezioni annuali non ancora create su Firestore
+    }
+    return results;
+}
 
-            if (belongsToUser) {
-                expenses.push({
-                    id: docSnap.id,
-                    amount: parseFloat((data.importo || data.amount || 0).toString().replace(',', '.')) || 0,
-                    date: normalizeDateString(data.data || data.date || ""),
-                    category: data.categoria || data.category,
-                    owner: recOwner
-                });
-            }
+async function loadMovements() {
+    try {
+        const ownerSlug = getOwnerSlug(currentUser);
+        const collectionsToRead = [
+            { name: `movimenti_${year - 1}_${ownerSlug}`, type: "uscita" },
+            { name: `movimenti_${year}_${ownerSlug}`, type: "uscita" },
+            { name: `movimenti_${year + 1}_${ownerSlug}`, type: "uscita" },
+            { name: "spese", type: "uscita" },
+            { name: "entrate", type: "entrata" }
+        ];
+
+        const batches = await Promise.all(
+            collectionsToRead.map(c => fetchCollectionMovements(c.name, c.type, ownerSlug))
+        );
+
+        const merged = [];
+        const seen = new Set();
+
+        batches.flat().forEach(item => {
+            const belongsToUser = item.owner === ownerSlug;
+            if (!belongsToUser) return;
+            const key = `${item.collectionName}:${item.id}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            merged.push(item);
         });
 
-        const incSnapshot = await getDocs(collection(db, "entrate"));
-        incomes = [];
-        incSnapshot.forEach((docSnap) => {
-            const data = docSnap.data();
-            const recUserId = data.userId || "";
-            const recOwner = resolveRecordOwner(data, currentUser);
-            const belongsToUser = (recOwner === expectedOwner) || (recUserId === currentUser.uid);
-
-            if (belongsToUser) {
-                incomes.push({
-                    id: docSnap.id,
-                    amount: parseFloat((data.importo || data.amount || 0).toString().replace(',', '.')) || 0,
-                    date: normalizeDateString(data.data || data.date || ""),
-                    category: data.categoria || data.category || "Entrata",
-                    owner: recOwner
-                });
-            }
-        });
-
-        renderExpenses();
+        movements = merged;
+        renderTodayMovements();
         calculateDashboard();
     } catch (e) {
-        console.error("Errore caricamento spese ed entrate:", e);
+        console.error("Errore caricamento movimenti:", e);
     }
 }
 
-function renderExpenses() {
+function renderTodayMovements() {
     const list = document.getElementById('recent-expenses-list');
     if (!list) return;
     list.innerHTML = '';
 
-    const todayExpenses = expenses.filter(exp => exp.date === todayStr);
+    const todayItems = movements.filter(m => m.date === todayStr);
 
-    if (todayExpenses.length === 0) {
-        list.innerHTML = '<div style="font-size: 12px; color: #888; text-align: center; padding: 10px;">Nessuna spesa registrata oggi.</div>';
+    if (todayItems.length === 0) {
+        list.innerHTML = '<div style="font-size: 12px; color: #888; text-align: center; padding: 10px;">Nessun movimento registrato oggi.</div>';
         return;
     }
 
-    todayExpenses.forEach(exp => {
-        const dateEu = formatDateToEu(exp.date);
+    todayItems.forEach(item => {
+        const dateEu = formatDateToEu(item.date);
+        const amountClass = item.type === "entrata" ? "amount-entrata" : "amount-uscita";
+        const sign = item.type === "entrata" ? "+" : "-";
         list.innerHTML += `
             <div class="expense-item">
                 <div class="item-info">
-                    <span class="item-title">${exp.category}</span>
+                    <span class="item-title">${item.category}</span>
                     <span class="item-sub">${dateEu}</span>
                 </div>
                 <div class="item-actions">
-                    <strong style="margin-right:8px;">€ ${exp.amount.toFixed(2)}</strong>
-                    <button class="btn-edit" onclick="editExpense('${exp.id}')">✏️</button>
-                    <button class="btn-danger" onclick="deleteExpense('${exp.id}')">🗑️</button>
+                    <strong class="${amountClass}" style="margin-right:8px;">${sign} € ${item.amount.toFixed(2)}</strong>
+                    <button class="btn-edit" onclick="editMovement('${item.id}', '${item.collectionName}')">✏️</button>
+                    <button class="btn-danger" onclick="deleteMovement('${item.id}', '${item.collectionName}')">🗑️</button>
                 </div>
             </div>
         `;
@@ -694,29 +651,35 @@ if (expenseForm) {
     expenseForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const id = document.getElementById('edit-expense-id').value;
+        const sourceCollection = document.getElementById('edit-expense-collection').value;
         const amountInput = document.getElementById('expense-amount').value;
         const date = document.getElementById('expense-date').value;
         const rawCategory = document.getElementById('expense-category').value.trim();
+        const type = getSelectedMovementType();
 
-        await saveExpenseRecord({
+        await saveMovementRecord({
             id,
+            sourceCollection,
             amount: amountInput,
             date,
-            rawCategory
+            rawCategory,
+            type
         });
     });
 }
 
-window.editExpense = (id) => {
-    const exp = expenses.find(e => e.id === id);
-    if (!exp) return;
+window.editMovement = (id, collectionName) => {
+    const item = movements.find(m => m.id === id && m.collectionName === collectionName);
+    if (!item) return;
 
-    document.getElementById('edit-expense-id').value = exp.id;
-    document.getElementById('expense-amount').value = exp.amount;
-    document.getElementById('expense-date').value = exp.date;
-    document.getElementById('expense-category').value = exp.category;
+    document.getElementById('edit-expense-id').value = item.id;
+    document.getElementById('edit-expense-collection').value = item.collectionName;
+    document.getElementById('expense-amount').value = item.amount;
+    document.getElementById('expense-date').value = item.date;
+    document.getElementById('expense-category').value = item.category;
+    setSelectedMovementType(item.type);
 
-    document.getElementById('form-expense-title').innerText = "Modifica Spesa";
+    document.getElementById('form-expense-title').innerText = "Modifica Movimento";
     document.getElementById('cancel-edit-btn').classList.remove('hidden');
 };
 
@@ -727,17 +690,19 @@ if (cancelEditBtn) {
 
 function resetForm() {
     document.getElementById('edit-expense-id').value = '';
+    document.getElementById('edit-expense-collection').value = '';
     document.getElementById('expense-form').reset();
     document.getElementById('expense-date').value = todayStr;
+    setSelectedMovementType("uscita");
 
     document.getElementById('form-expense-title').innerText = "Aggiungi Nuova Spesa";
     document.getElementById('cancel-edit-btn').classList.add('hidden');
 }
 
-window.deleteExpense = async (id) => {
-    if (confirm("Vuoi cancellare questa spesa?")) {
-        await deleteDoc(doc(db, "spese", id));
-        await loadExpensesAndIncomes();
+window.deleteMovement = async (id, collectionName) => {
+    if (confirm("Vuoi cancellare questo movimento?")) {
+        await deleteDoc(doc(db, collectionName, id));
+        await loadMovements();
         refreshStoricoFrame();
     }
 };
@@ -748,9 +713,9 @@ function isDateInYearToDate(dateStr) {
 }
 
 function calculateDashboard() {
-    const spentToday = expenses
-        .filter(e => e.date === todayStr)
-        .reduce((sum, e) => sum + e.amount, 0);
+    const spentToday = movements
+        .filter(m => m.date === todayStr && m.type === "uscita")
+        .reduce((sum, m) => sum + m.amount, 0);
     document.getElementById('spent-today').innerText = `€ ${spentToday.toFixed(2)}`;
 
     let diffDays = 0;
@@ -771,14 +736,13 @@ function calculateDashboard() {
     const daysLeftDisplay = diffDays > 0 ? diffDays : 0;
     document.getElementById('days-left').innerText = String(daysLeftDisplay);
 
-    // Dal 1° gennaio dell'anno in corso a oggi: entrate YTD meno spese YTD
-    const totalIncomeYtd = incomes
-        .filter(inc => isDateInYearToDate(inc.date))
-        .reduce((sum, inc) => sum + inc.amount, 0);
-
-    const totalExpensesYtd = expenses
-        .filter(exp => isDateInYearToDate(exp.date))
-        .reduce((sum, exp) => sum + exp.amount, 0);
+    const ytdItems = movements.filter(m => isDateInYearToDate(m.date));
+    const totalIncomeYtd = ytdItems
+        .filter(m => m.type === "entrata")
+        .reduce((sum, m) => sum + m.amount, 0);
+    const totalExpensesYtd = ytdItems
+        .filter(m => m.type === "uscita")
+        .reduce((sum, m) => sum + m.amount, 0);
 
     const residue = totalIncomeYtd - totalExpensesYtd;
     document.getElementById('salary-residue').innerText = `€ ${residue.toFixed(2)}`;
