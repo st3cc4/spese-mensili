@@ -11,17 +11,11 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/it.js"></script>
 </head>
 <body>
-    <div class="container">
-        <header class="app-header">
+    <div class="container storico-container">
+        <!-- Header + Checkbox Paolo/Elena + Esci -->
+        <header class="app-header storico-header-bar">
             <h1>Storico</h1>
-            <button id="logout-btn-storico" class="btn-logout">Esci</button>
-        </header>
-
-        <!-- Filtri di Ricerca e Account -->
-        <div class="card">
-            <h3>Filtri</h3>
-            
-            <div class="account-checkboxes">
+            <div class="account-checkboxes storico-header-checks">
                 <label class="checkbox-label">
                     <input type="checkbox" id="chk-user1" checked>
                     <span>Paolo</span>
@@ -31,70 +25,72 @@
                     <span>Elena</span>
                 </label>
             </div>
+            <button id="logout-btn-storico" class="btn-logout">Esci</button>
+        </header>
 
-            <div class="filter-row">
-                <div class="form-group flex-1">
-                    <label for="filter-type">Periodo</label>
-                    <select id="filter-type">
-                        <option value="day">Giorno</option>
-                        <option value="week">Settimana</option>
-                        <option value="month">Mese</option>
-                        <option value="year">Anno</option>
-                        <option value="custom">Intervallo</option>
-                    </select>
-                </div>
-
-                <div id="selector-day-container" class="form-group flex-1">
-                    <label for="select-day">Data</label>
-                    <input type="date" id="select-day">
-                </div>
-
-                <div id="selector-week-container" class="form-group flex-1 hidden">
-                    <label for="select-week">Settimana</label>
-                    <input type="week" id="select-week">
-                </div>
-
-                <div id="selector-month-container" class="form-group flex-1 hidden">
-                    <label for="select-month">Mese</label>
-                    <input type="month" id="select-month">
-                </div>
-
-                <div id="selector-year-container" class="form-group flex-1 hidden">
-                    <label for="select-year">Anno</label>
-                    <select id="select-year"></select>
-                </div>
+        <!-- Filtri bloccati in alto -->
+        <div class="card storico-sticky-filters">
+            <div class="inline-filter-row">
+                <label for="filter-type" class="inline-filter-label">Periodo</label>
+                <select id="filter-type" class="inline-filter-control">
+                    <option value="day">Giorno</option>
+                    <option value="week">Settimana</option>
+                    <option value="month">Mese</option>
+                    <option value="year">Anno</option>
+                    <option value="custom">Intervallo</option>
+                </select>
             </div>
 
-            <div id="custom-date-container" class="form-group hidden">
-                <label for="date-range-picker">Intervallo date</label>
-                <input type="text" id="date-range-picker" placeholder="Seleziona inizio e fine...">
+            <div id="selector-day-container" class="inline-filter-row">
+                <label for="select-day" class="inline-filter-label">Data</label>
+                <input type="date" id="select-day" class="inline-filter-control">
             </div>
 
-            <div class="form-group" style="margin-bottom: 0;">
-                <label for="search-input">Cerca</label>
-                <input type="text" id="search-input" placeholder="Categoria, importo, data o tipo...">
+            <div id="selector-week-container" class="inline-filter-row hidden">
+                <label for="select-week" class="inline-filter-label">Settimana</label>
+                <input type="week" id="select-week" class="inline-filter-control">
+            </div>
+
+            <div id="selector-month-container" class="inline-filter-row hidden">
+                <label for="select-month" class="inline-filter-label">Mese</label>
+                <input type="month" id="select-month" class="inline-filter-control">
+            </div>
+
+            <div id="selector-year-container" class="inline-filter-row hidden">
+                <label for="select-year" class="inline-filter-label">Anno</label>
+                <select id="select-year" class="inline-filter-control"></select>
+            </div>
+
+            <div id="custom-date-container" class="inline-filter-row hidden">
+                <label for="date-range-picker" class="inline-filter-label">Intervallo</label>
+                <input type="text" id="date-range-picker" class="inline-filter-control" placeholder="Seleziona inizio e fine...">
+            </div>
+
+            <div class="inline-filter-row" style="margin-bottom: 0;">
+                <label for="search-input" class="inline-filter-label">Cerca</label>
+                <input type="text" id="search-input" class="inline-filter-control" placeholder="Categoria, importo, data o tipo...">
             </div>
         </div>
 
         <!-- Riepilogo Filtrato -->
         <div class="card">
-            <h3>Riepilogo Periodo</h3>
+            <h3 class="centered-heading">Riepilogo Periodo</h3>
             <div class="summary-grid">
-                <div class="summary-box">
+                <div class="summary-box summary-box-inline">
                     <span class="summary-label">Entrate</span>
                     <strong id="filter-income-val" class="summary-value amount-entrata">€ 0.00</strong>
                 </div>
-                <div class="summary-box">
+                <div class="summary-box summary-box-inline">
                     <span class="summary-label">Uscite</span>
                     <strong id="filter-total-val" class="summary-value amount-uscita">€ 0.00</strong>
                 </div>
-                <div class="summary-box summary-box-full">
+                <div class="summary-box summary-box-full summary-box-inline">
                     <span class="summary-label">Saldo</span>
                     <strong id="filter-balance" class="summary-value">€ 0.00</strong>
                 </div>
             </div>
 
-            <h4 class="section-subtitle">Totali per Categoria</h4>
+            <h4 class="section-subtitle centered-heading">Totali per Categoria</h4>
             <div id="category-totals-list"></div>
         </div>
 
