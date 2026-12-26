@@ -415,6 +415,189 @@ async function saveMovementRecord({ id = "", sourceCollection = "", amount, date
     refreshStoricoFrame();
 }
 
+function normalizeMatchText(str) {
+    return (str || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9àèéìòù]+/gi, " ")
+        .trim();
+}
+
+function matchStoreToExistingCategory(storeName, existingCategories) {
+    const cleanStore = normalizeMatchText(storeName);
+    if (!cleanStore) return formatCategoryName(storeName);
+
+    const storeTokens = cleanStore.split(/\s+/).filter(t => t.length >= 3);
+    let bestCat = "";
+    let bestScore = 0;
+
+    for (const cat of existingCategories) {
+        const cleanCat = normalizeMatchText(cat);
+        if (!cleanCat) continue;
+
+        let score = 0;
+        if (cleanStore.includes(cleanCat) || cleanCat.includes(cleanStore)) {
+            score += 10 + cleanCat.length;
+        }
+
+        const catTokens = cleanCat.split(/\s+/).filter(t => t.length >= 3);
+        for (const token of catTokens) {
+            if (cleanStore.includes(token)) {
+                score += 5 + token.length;
+            }
+        }
+        for (const sToken of storeTokens) {
+            if (cleanCat.includes(sToken)) {
+                score += 4 + sToken.length;
+            }
+        }
+
+        if (score > bestScore) {
+            bestScore = score;
+            bestCat = cat;
+        }
+    }
+
+    return bestScore > 0 ? bestCat : formatCategoryName(storeName);
+}
+
+function parseReceiptOcrText(rawText) {
+    const lines = (rawText || "")
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(Boolean);
+
+    let storeCandidate = "";
+    for (const line of lines.slice(0, 6)) {
+        const lower = line.toLowerCase();
+        if (
+            lower.includes("p.iva") || lower.includes("partita iva") || lower.includes("cf ") ||
+            lower.includes("cod. fisc") || lower.includes("scontrino") || lower.includes("ricevuta") ||
+            lower.includes("tel") || lower.includes("via ") || lower.includes("piazza ") ||
+            /^\d{2}[\/\-]\d{2}[\/\-]\d{2,4}/.test(lower)
+        ) {
+            continue;
+        }
+        const cleaned = line.replace(/[^a-zA-ZàèéìòùÀÈÉÌÒÙ\s'&.-]/g, " ").replace(/\s+/g, " ").trim();
+        if (cleaned.length >= 3) {
+            storeCandidate = cleaned;
+            break;
+        }
+    }
+
+    const totalKeywords = [
+        "totale", "tot.", "da pagare", "importo dovuto", "totale euro",
+        "bancomat", "carta", "pos", "contanti", "pagato"
+    ];
+
+    let totalAmount = 0;
+    let foundKeywordTotal = false;
+
+    for (let i = lines.length - 1; i >= 0; i--) {
+        const line = lines[i];
+        const lower = line.toLowerCase();
+        const matches = [...line.matchAll(/\d{1,5}[.,]\d{2}\b/g)];
+        if (matches.length === 0) continue;
+
+        const val = parseFloat(matches[matches.length - 1][0].replace(',', '.')) || 0;
+        if (val <= 0) continue;
+
+        if (totalKeywords.some(k => lower.includes(k))) {
+            totalAmount = val;
+            foundKeywordTotal = true;
+            break;
+        }
+    }
+
+    if (!foundKeywordTotal) {
+        const allAmounts = [];
+        for (const line of lines) {
+            const matches = [...line.matchAll(/\d{1,5}[.,]\d{2}\b/g)];
+            for (const m of matches) {
+                const val = parseFloat(m[0].replace(',', '.')) || 0;
+                if (val > 0) allAmounts.push(val);
+            }
+        }
+        if (allAmounts.length > 0) {
+            totalAmount = Math.max(...allAmounts);
+        }
+    }
+
+    return {
+        storeName: storeCandidate,
+        amount: totalAmount
+    };
+}
+
+function setupReceiptPhotoRecognition() {
+    const photoBtn = document.getElementById('photo-expense-btn');
+    const fileInput = document.getElementById('receipt-photo-input');
+    const statusEl = document.getElementById('voice-status');
+    if (!photoBtn || !fileInput || !statusEl) return;
+
+    photoBtn.addEventListener('click', () => {
+        if (!currentUser) {
+            alert("Effettua prima l'accesso.");
+            return;
+        }
+        alert("Ricorda di piegare lo scontrino in modo che si vedano solo il nome del negozio e l'importo totale.");
+        fileInput.value = "";
+        fileInput.click();
+    });
+
+    fileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        if (typeof window.Tesseract === "undefined") {
+            statusEl.classList.remove('hidden');
+            statusEl.style.color = '#dc3545';
+            statusEl.innerText = "Lettore foto (Tesseract) non disponibile.";
+            return;
+        }
+
+        photoBtn.disabled = true;
+        statusEl.classList.remove('hidden');
+        statusEl.style.color = '#d97706';
+        statusEl.innerText = "Lettura foto in corso (scontrino piegato su negozio e totale)...";
+
+        try {
+            const result = await window.Tesseract.recognize(file, 'ita', {
+                logger: (m) => {
+                    if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+                        const pct = Math.round(m.progress * 100);
+                        statusEl.innerText = `Lettura foto scontrino: ${pct}%...`;
+                    }
+                }
+            });
+
+            const text = result?.data?.text || "";
+            const parsed = parseReceiptOcrText(text);
+
+            if (parsed.amount > 0) {
+                document.getElementById('expense-amount').value = parsed.amount.toFixed(2);
+            }
+
+            const matchedCategory = matchStoreToExistingCategory(parsed.storeName, categories);
+            if (matchedCategory) {
+                document.getElementById('expense-category').value = matchedCategory;
+            }
+
+            statusEl.style.color = '#28a745';
+            const negozioMsg = parsed.storeName ? `Negozio: "${parsed.storeName}" → Categoria: "${matchedCategory || "-"}"` : "Negozio non rilevato";
+            const importoMsg = parsed.amount > 0 ? `Totale: € ${parsed.amount.toFixed(2)}` : "Totale non rilevato (inseriscilo a mano)";
+            statusEl.innerText = `${negozioMsg} | ${importoMsg}. Controlla e premi Salva.`;
+        } catch (err) {
+            console.error("Errore OCR scontrino:", err);
+            statusEl.style.color = '#dc3545';
+            statusEl.innerText = "Errore durante la lettura della foto. Riprova con uno scatto più nitido.";
+        } finally {
+            photoBtn.disabled = false;
+        }
+    });
+}
+
+setupReceiptPhotoRecognition();
+
 function parseVoiceExpenseTranscript(transcript) {
     if (!transcript) return null;
 
