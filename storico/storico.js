@@ -3,8 +3,7 @@ import {
     collection, getDocs, doc, deleteDoc 
 } from "../firebase-config.js";
 
-let allExpenses = [];
-let allIncomes = [];
+let allMovements = [];
 let currentUser = null;
 let currentUserEmail = "";
 let lastAppliedUserKey = null;
@@ -78,7 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const yearSelect = document.getElementById('select-year');
     if (yearSelect) {
         yearSelect.innerHTML = '';
-        for (let y = year; y >= 2024; y--) {
+        for (let y = year + 1; y >= 2024; y--) {
             const opt = document.createElement('option');
             opt.value = y;
             opt.textContent = y;
@@ -172,8 +171,7 @@ onAuthStateChanged(auth, async (user) => {
         currentUser = null;
         currentUserEmail = "";
         lastAppliedUserKey = null;
-        allExpenses = [];
-        allIncomes = [];
+        allMovements = [];
         applyFilters();
     }
 });
@@ -221,34 +219,58 @@ function normalizeDateString(rawDate) {
     return "";
 }
 
+async function fetchCollection(collectionName, defaultType, ownerFallback) {
+    const list = [];
+    try {
+        const snap = await getDocs(collection(db, collectionName));
+        snap.forEach((docSnap) => {
+            const data = docSnap.data();
+            const rawTipo = (data.tipo || data.type || defaultType || "uscita").toString().toLowerCase();
+            const tipo = rawTipo.includes("entr") ? "entrata" : "uscita";
+            list.push({
+                id: docSnap.id,
+                collectionName,
+                amount: parseFloat((data.importo || data.amount || 0).toString().replace(',', '.')) || 0,
+                date: normalizeDateString(data.data || data.date || ""),
+                category: data.categoria || data.category || (tipo === "entrata" ? "Entrata" : "Spesa"),
+                type: tipo,
+                owner: resolveRecordOwner(data, currentUser) || ownerFallback
+            });
+        });
+    } catch (e) {
+        // Ignora collezioni annuali non ancora presenti
+    }
+    return list;
+}
+
 async function loadStoricoData() {
     try {
-        const expSnapshot = await getDocs(collection(db, "spese"));
-        allExpenses = [];
-        expSnapshot.forEach((docSnap) => {
-            const data = docSnap.data();
-            allExpenses.push({
-                id: docSnap.id,
-                amount: parseFloat((data.importo || data.amount || 0).toString().replace(',', '.')) || 0,
-                date: normalizeDateString(data.data || data.date || ""),
-                category: data.categoria || data.category || "Altro",
-                owner: resolveRecordOwner(data, currentUser)
-            });
+        const nowYear = new Date().getFullYear();
+        const owners = ["paolo", "elena"];
+        const names = [];
+
+        owners.forEach(owner => {
+            for (let y = nowYear + 1; y >= 2024; y--) {
+                names.push({ name: `movimenti_${y}_${owner}`, type: "uscita", owner });
+            }
+        });
+        names.push({ name: "spese", type: "uscita", owner: "paolo" });
+        names.push({ name: "entrate", type: "entrata", owner: "paolo" });
+
+        const batches = await Promise.all(
+            names.map(item => fetchCollection(item.name, item.type, item.owner))
+        );
+
+        const seen = new Set();
+        const merged = [];
+        batches.flat().forEach(item => {
+            const key = `${item.collectionName}:${item.id}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            merged.push(item);
         });
 
-        const incSnapshot = await getDocs(collection(db, "entrate"));
-        allIncomes = [];
-        incSnapshot.forEach((docSnap) => {
-            const data = docSnap.data();
-            allIncomes.push({
-                id: docSnap.id,
-                amount: parseFloat((data.importo || data.amount || 0).toString().replace(',', '.')) || 0,
-                date: normalizeDateString(data.data || data.date || ""),
-                category: data.categoria || data.category || "Entrata",
-                owner: resolveRecordOwner(data, currentUser)
-            });
-        });
-
+        allMovements = merged;
         applyFilters();
     } catch (e) {
         console.error("Errore caricamento dati storico:", e);
@@ -263,32 +285,33 @@ function applyFilters() {
     const filterType = document.getElementById('filter-type').value;
     const searchText = (document.getElementById('search-input').value || "").toLowerCase().trim();
 
-    let filtered = allExpenses.filter(exp => {
-        const matchesAccount = (exp.owner === 'elena' && showElena) || (exp.owner !== 'elena' && showPaolo);
+    let filtered = allMovements.filter(item => {
+        const matchesAccount = (item.owner === 'elena' && showElena) || (item.owner !== 'elena' && showPaolo);
         if (!matchesAccount) return false;
 
         if (searchText) {
-            const matchCat = exp.category.toLowerCase().includes(searchText);
-            const matchAmount = exp.amount.toString().includes(searchText);
-            const matchDate = exp.date.includes(searchText);
-            if (!matchCat && !matchAmount && !matchDate) return false;
+            const matchCat = item.category.toLowerCase().includes(searchText);
+            const matchAmount = item.amount.toString().includes(searchText);
+            const matchDate = item.date.includes(searchText);
+            const matchType = item.type.toLowerCase().includes(searchText);
+            if (!matchCat && !matchAmount && !matchDate && !matchType) return false;
         }
         return true;
     });
 
-    filtered = filtered.filter(exp => {
-        if (!exp.date) return false;
-        const parts = exp.date.split('-');
+    filtered = filtered.filter(item => {
+        if (!item.date) return false;
+        const parts = item.date.split('-');
         if (parts.length !== 3) return false;
-        const expDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+        const itemDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
 
         if (filterType === 'day') {
             const dayVal = document.getElementById('select-day').value;
-            return exp.date === dayVal;
+            return item.date === dayVal;
         } else if (filterType === 'week') {
             const weekVal = document.getElementById('select-week').value;
             if (!weekVal) return true;
-            return getIsoWeekString(expDate) === weekVal;
+            return getIsoWeekString(itemDate) === weekVal;
         } else if (filterType === 'month') {
             const monthVal = document.getElementById('select-month').value;
             if (!monthVal) return true;
@@ -306,20 +329,19 @@ function applyFilters() {
                     start.setHours(0,0,0,0);
                     const end = new Date(dates[1]);
                     end.setHours(23,59,59,999);
-                    return expDate >= start && expDate <= end;
+                    return itemDate >= start && itemDate <= end;
                 }
             }
         }
         return true;
     });
 
-    const totalExpenses = filtered.reduce((sum, e) => sum + e.amount, 0);
-
-    // Somma tutte le entrate salvate nella collezione "entrate" per gli account spuntati (nessuna restrizione di periodo)
-    const totalIncome = allIncomes
-        .filter(inc => (inc.owner === 'elena' && showElena) || (inc.owner !== 'elena' && showPaolo))
-        .reduce((sum, inc) => sum + inc.amount, 0);
-
+    const totalIncome = filtered
+        .filter(item => item.type === 'entrata')
+        .reduce((sum, e) => sum + e.amount, 0);
+    const totalExpenses = filtered
+        .filter(item => item.type !== 'entrata')
+        .reduce((sum, e) => sum + e.amount, 0);
     const balance = totalIncome - totalExpenses;
 
     document.getElementById('filter-total-val').innerText = `€ ${totalExpenses.toFixed(2)}`;
@@ -330,8 +352,8 @@ function applyFilters() {
     balanceEl.style.color = balance >= 0 ? '#28a745' : '#dc3545';
 
     const categoryMap = {};
-    filtered.forEach(exp => {
-        categoryMap[exp.category] = (categoryMap[exp.category] || 0) + exp.amount;
+    filtered.forEach(item => {
+        categoryMap[item.category] = (categoryMap[item.category] || 0) + item.amount;
     });
 
     const categoryListEl = document.getElementById('category-totals-list');
@@ -339,7 +361,7 @@ function applyFilters() {
     
     const sortedCategories = Object.entries(categoryMap).sort((a, b) => b[1] - a[1]);
     if (sortedCategories.length === 0) {
-        categoryListEl.innerHTML = '<div style="font-size: 13px; color: #888; padding: 5px;">Nessuna spesa trovata per i filtri selezionati.</div>';
+        categoryListEl.innerHTML = '<div style="font-size: 13px; color: #888; padding: 5px;">Nessun movimento trovato per i filtri selezionati.</div>';
     } else {
         sortedCategories.forEach(([cat, amount]) => {
             categoryListEl.innerHTML += `
@@ -361,43 +383,48 @@ function applyFilters() {
 
     filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
 
-    filtered.forEach(exp => {
-        const parts = exp.date.split('-');
-        const dateEu = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : exp.date;
+    filtered.forEach(item => {
+        const parts = item.date.split('-');
+        const dateEu = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : item.date;
+        const isEntrata = item.type === 'entrata';
+        const color = isEntrata ? '#28a745' : '#dc3545';
+        const sign = isEntrata ? '+' : '-';
         
         expensesListEl.innerHTML += `
             <div class="expense-item" style="display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid #eee;">
                 <div class="item-info">
-                    <span class="item-title" style="font-weight: bold; font-size: 14px; display: block;">${exp.category}</span>
-                    <span class="item-sub" style="font-size: 12px; color: #666;">${dateEu} (${exp.owner.toUpperCase()})</span>
+                    <span class="item-title" style="font-weight: bold; font-size: 14px; display: block;">${item.category}</span>
+                    <span class="item-sub" style="font-size: 12px; color: #666;">${dateEu} (${item.owner.toUpperCase()})</span>
                 </div>
                 <div class="item-actions" style="display: flex; align-items: center; gap: 6px;">
-                    <strong style="margin-right:6px; font-size: 14px; color: #dc3545;">€ ${exp.amount.toFixed(2)}</strong>
-                    <button class="btn-edit" onclick="window.editExpenseFromHistory('${exp.id}', ${exp.amount}, '${exp.date}', '${exp.category}')" style="background: #ffc107; border: none; padding: 4px 8px; border-radius: 3px; cursor: pointer;">✏️</button>
-                    <button class="btn-danger" onclick="window.deleteExpenseFromHistory('${exp.id}')" style="background: #dc3545; color: white; border: none; padding: 4px 8px; border-radius: 3px; cursor: pointer;">🗑️</button>
+                    <strong style="margin-right:6px; font-size: 14px; color: ${color};">${sign} € ${item.amount.toFixed(2)}</strong>
+                    <button class="btn-edit" onclick="window.editExpenseFromHistory('${item.id}', '${item.collectionName}', ${item.amount}, '${item.date}', '${item.category}', '${item.type}')" style="background: #ffc107; border: none; padding: 4px 8px; border-radius: 3px; cursor: pointer;">✏️</button>
+                    <button class="btn-danger" onclick="window.deleteExpenseFromHistory('${item.id}', '${item.collectionName}')" style="background: #dc3545; color: white; border: none; padding: 4px 8px; border-radius: 3px; cursor: pointer;">🗑️</button>
                 </div>
             </div>
         `;
     });
 }
 
-window.editExpenseFromHistory = function(id, amount, date, category) {
+window.editExpenseFromHistory = function(id, collectionName, amount, date, category, type) {
     localStorage.setItem('edit_id', id);
+    localStorage.setItem('edit_collection', collectionName);
     localStorage.setItem('edit_amount', amount);
     localStorage.setItem('edit_date', date);
     localStorage.setItem('edit_category', category);
+    localStorage.setItem('edit_type', type || 'uscita');
 
     window.parent.postMessage({ type: 'EDIT_EXPENSE_FROM_HISTORY', id }, '*');
 };
 
-window.deleteExpenseFromHistory = async function(id) {
-    if (confirm("Vuoi cancellare questa spesa?")) {
+window.deleteExpenseFromHistory = async function(id, collectionName) {
+    if (confirm("Vuoi cancellare questo movimento?")) {
         try {
-            await deleteDoc(doc(db, "spese", id));
+            await deleteDoc(doc(db, collectionName, id));
             await loadStoricoData();
         } catch (e) {
             console.error("Errore durante la cancellazione:", e);
-            alert("Errore durante la cancellazione della spesa.");
+            alert("Errore durante la cancellazione del movimento.");
         }
     }
 };
