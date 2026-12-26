@@ -96,22 +96,43 @@ body {
 .radio-pill {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 5px 10px;
+    gap: 5px;
+    padding: 5px 11px;
     border-radius: 20px;
     border: 1px solid #ced4da;
     background: #f8f9fa;
+    color: #333;
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
     user-select: none;
     white-space: nowrap;
+    transition: all 0.15s ease;
 }
 
 .radio-pill input[type="radio"] {
-    accent-color: #3b5998;
     cursor: pointer;
     margin: 0;
+}
+
+.radio-pill-uscita input[type="radio"] {
+    accent-color: #dc3545;
+}
+
+.radio-pill-entrata input[type="radio"] {
+    accent-color: #28a745;
+}
+
+.radio-pill.active-uscita {
+    background: #dc3545;
+    border-color: #dc3545;
+    color: #fff;
+}
+
+.radio-pill.active-entrata {
+    background: #28a745;
+    border-color: #28a745;
+    color: #fff;
 }
 
 .expense-actions-row {
@@ -125,6 +146,25 @@ body {
     flex: 1;
     min-height: 64px;
     font-size: 16px;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-save-fill.is-uscita {
+    background: #dc3545;
+    box-shadow: 0 3px 8px rgba(220, 53, 69, 0.28);
+}
+
+.btn-save-fill.is-uscita:hover {
+    background: #bb2d3b;
+}
+
+.btn-save-fill.is-entrata {
+    background: #28a745;
+    box-shadow: 0 3px 8px rgba(40, 167, 69, 0.28);
+}
+
+.btn-save-fill.is-entrata:hover {
+    background: #218838;
 }
 
 .btn-photo-square {
