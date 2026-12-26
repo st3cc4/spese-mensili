@@ -74,13 +74,15 @@ body {
     font-size: 17px;
 }
 
-.card-title-row {
+.movement-top-bar {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
+}
+
+.movement-title {
+    margin: 0 0 12px 0;
 }
 
 .type-radios {
@@ -93,7 +95,7 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 5px 10px;
+    padding: 5px 12px;
     border-radius: 20px;
     border: 1px solid #ced4da;
     background: #f8f9fa;
@@ -101,6 +103,7 @@ body {
     font-weight: 700;
     cursor: pointer;
     user-select: none;
+    white-space: nowrap;
 }
 
 .radio-pill input[type="radio"] {
