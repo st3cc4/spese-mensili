@@ -74,7 +74,8 @@
 
             <!-- Aggiungi Nuovo Movimento -->
             <div class="card">
-                <div class="movement-top-bar">
+                <div class="movement-header-row">
+                    <h3 id="form-expense-title" class="movement-title">Aggiungi Nuova</h3>
                     <div class="type-radios" role="radiogroup" aria-label="Tipo movimento">
                         <label class="radio-pill">
                             <input type="radio" name="movement-type" id="type-uscita" value="uscita" checked>
@@ -87,19 +88,17 @@
                     </div>
                 </div>
 
-                <h3 id="form-expense-title" class="movement-title">Aggiungi Nuova Spesa</h3>
-
                 <form id="expense-form">
                     <input type="hidden" id="edit-expense-id">
                     <input type="hidden" id="edit-expense-collection">
                     <div class="form-row-2">
                         <div class="form-group">
-                            <label for="expense-amount">Importo (€)</label>
-                            <input type="text" id="expense-amount" inputmode="decimal" required placeholder="0.00">
-                        </div>
-                        <div class="form-group">
                             <label for="expense-date">Data</label>
                             <input type="date" id="expense-date" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="expense-amount">Importo (€)</label>
+                            <input type="text" id="expense-amount" inputmode="decimal" required placeholder="0.00">
                         </div>
                     </div>
 
@@ -115,8 +114,8 @@
                     </div>
 
                     <div class="expense-actions-row">
-                        <button type="submit" id="save-movement-btn" class="btn-primary btn-save-compact">Salva</button>
-                        <button type="button" id="voice-expense-btn" class="btn-voice btn-voice-large" title="Detta importo e categoria">🎤 Voce</button>
+                        <button type="submit" id="save-movement-btn" class="btn-primary btn-save-fill">Salva</button>
+                        <button type="button" id="voice-expense-btn" class="btn-voice-square" title="Detta importo e categoria">🎤<br>Voce</button>
                     </div>
                     <div id="voice-status" class="voice-status hidden"></div>
                     <button type="button" id="cancel-edit-btn" class="btn-secondary hidden">Annulla Modifica</button>
