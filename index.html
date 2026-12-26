@@ -40,10 +40,10 @@
                 <button id="logout-btn" class="btn-logout">Esci</button>
             </header>
 
-            <!-- Data Stipendio -->
+            <!-- Data Prossima Entrata -->
             <div class="card">
                 <div class="salary-header-row">
-                    <label for="salary-date" class="salary-label">Data Stipendio</label>
+                    <label for="salary-date" class="salary-label">Data Prossima Entrata</label>
                     <div class="salary-controls">
                         <input type="date" id="salary-date" class="bold-input">
                     </div>
@@ -78,11 +78,11 @@
                 <div class="movement-header-row">
                     <h3 id="form-expense-title" class="movement-title">Aggiungi Nuova</h3>
                     <div class="type-radios" role="radiogroup" aria-label="Tipo movimento">
-                        <label class="radio-pill">
+                        <label class="radio-pill radio-pill-uscita active-uscita" id="pill-uscita">
                             <input type="radio" name="movement-type" id="type-uscita" value="uscita" checked>
                             <span>Spesa</span>
                         </label>
-                        <label class="radio-pill">
+                        <label class="radio-pill radio-pill-entrata" id="pill-entrata">
                             <input type="radio" name="movement-type" id="type-entrata" value="entrata">
                             <span>Entrata</span>
                         </label>
@@ -117,7 +117,7 @@
                     <input type="file" id="receipt-photo-input" accept="image/*" capture="environment" class="hidden">
 
                     <div class="expense-actions-row">
-                        <button type="submit" id="save-movement-btn" class="btn-primary btn-save-fill">Salva</button>
+                        <button type="submit" id="save-movement-btn" class="btn-primary btn-save-fill is-uscita">Salva</button>
                         <button type="button" id="photo-expense-btn" class="btn-photo-square" title="Scatta o importa foto scontrino">📷<br>Foto</button>
                         <button type="button" id="voice-expense-btn" class="btn-voice-square" title="Detta importo e categoria">🎤<br>Voce</button>
                     </div>
