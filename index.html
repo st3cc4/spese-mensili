@@ -74,12 +74,11 @@
 
             <!-- Aggiungi Nuovo Movimento -->
             <div class="card">
-                <div class="card-title-row">
-                    <h3 id="form-expense-title" style="margin: 0;">Aggiungi Nuova Spesa</h3>
+                <div class="movement-top-bar">
                     <div class="type-radios" role="radiogroup" aria-label="Tipo movimento">
                         <label class="radio-pill">
                             <input type="radio" name="movement-type" id="type-uscita" value="uscita" checked>
-                            <span>Uscita</span>
+                            <span>Spesa</span>
                         </label>
                         <label class="radio-pill">
                             <input type="radio" name="movement-type" id="type-entrata" value="entrata">
@@ -87,6 +86,8 @@
                         </label>
                     </div>
                 </div>
+
+                <h3 id="form-expense-title" class="movement-title">Aggiungi Nuova Spesa</h3>
 
                 <form id="expense-form">
                     <input type="hidden" id="edit-expense-id">
