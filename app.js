@@ -16,6 +16,7 @@ const year = todayLocal.getFullYear();
 const month = String(todayLocal.getMonth() + 1).padStart(2, '0');
 const day = String(todayLocal.getDate()).padStart(2, '0');
 const todayStr = `${year}-${month}-${day}`;
+const yearStartStr = `${year}-01-01`;
 
 const expenseDateEl = document.getElementById('expense-date');
 if (expenseDateEl) expenseDateEl.value = todayStr;
@@ -48,6 +49,26 @@ function resolveRecordOwner(data, user) {
     }
 
     return "paolo";
+}
+
+function normalizeDateString(rawDate) {
+    if (!rawDate) return "";
+    if (typeof rawDate === "string") {
+        const trimmed = rawDate.trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+            return trimmed.slice(0, 10);
+        }
+        const euMatch = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        if (euMatch) {
+            return `${euMatch[3]}-${euMatch[2]}-${euMatch[1]}`;
+        }
+        return trimmed;
+    }
+    if (rawDate && typeof rawDate.toDate === "function") {
+        const d = rawDate.toDate();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    return "";
 }
 
 function getCategoryFieldKey() {
@@ -271,7 +292,7 @@ if (incomeForm) {
 
         const amountRaw = document.getElementById('income-amount').value.trim().replace(',', '.');
         const amount = parseFloat(amountRaw) || 0;
-        const date = document.getElementById('income-date').value || todayStr;
+        const date = normalizeDateString(document.getElementById('income-date').value) || todayStr;
         const rawCategory = document.getElementById('income-category').value.trim();
 
         if (amount <= 0) {
@@ -414,7 +435,7 @@ async function saveExpenseRecord({ id = "", amount, date, rawCategory }) {
     }
 
     const parsedAmount = parseFloat((amount || 0).toString().replace(',', '.')) || 0;
-    const cleanDate = date || todayStr;
+    const cleanDate = normalizeDateString(date) || todayStr;
     const formattedCategory = formatCategoryName(rawCategory);
 
     if (!formattedCategory) {
@@ -605,7 +626,7 @@ async function loadExpensesAndIncomes() {
                 expenses.push({
                     id: docSnap.id,
                     amount: parseFloat((data.importo || data.amount || 0).toString().replace(',', '.')) || 0,
-                    date: data.data || data.date,
+                    date: normalizeDateString(data.data || data.date || ""),
                     category: data.categoria || data.category,
                     owner: recOwner
                 });
@@ -624,7 +645,7 @@ async function loadExpensesAndIncomes() {
                 incomes.push({
                     id: docSnap.id,
                     amount: parseFloat((data.importo || data.amount || 0).toString().replace(',', '.')) || 0,
-                    date: data.data || data.date,
+                    date: normalizeDateString(data.data || data.date || ""),
                     category: data.categoria || data.category || "Entrata",
                     owner: recOwner
                 });
@@ -721,6 +742,11 @@ window.deleteExpense = async (id) => {
     }
 };
 
+function isDateInYearToDate(dateStr) {
+    if (!dateStr) return false;
+    return dateStr >= yearStartStr && dateStr <= todayStr;
+}
+
 function calculateDashboard() {
     const spentToday = expenses
         .filter(e => e.date === todayStr)
@@ -745,9 +771,16 @@ function calculateDashboard() {
     const daysLeftDisplay = diffDays > 0 ? diffDays : 0;
     document.getElementById('days-left').innerText = String(daysLeftDisplay);
 
-    const totalIncome = incomes.reduce((sum, inc) => sum + inc.amount, 0);
-    const allExpensesSum = expenses.reduce((sum, exp) => sum + exp.amount, 0);
-    const residue = totalIncome - allExpensesSum;
+    // Dal 1° gennaio dell'anno in corso a oggi: entrate YTD meno spese YTD
+    const totalIncomeYtd = incomes
+        .filter(inc => isDateInYearToDate(inc.date))
+        .reduce((sum, inc) => sum + inc.amount, 0);
+
+    const totalExpensesYtd = expenses
+        .filter(exp => isDateInYearToDate(exp.date))
+        .reduce((sum, exp) => sum + exp.amount, 0);
+
+    const residue = totalIncomeYtd - totalExpensesYtd;
     document.getElementById('salary-residue').innerText = `€ ${residue.toFixed(2)}`;
 
     const divisorDays = daysLeftDisplay > 0 ? daysLeftDisplay : 1;
