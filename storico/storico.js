@@ -17,6 +17,58 @@ function getIsoWeekString(dateObj) {
     return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
 }
 
+function getIsoWeekYearRange(weekStr) {
+    const match = /^(\d{4})-W(\d{2})$/.exec(weekStr || "");
+    if (!match) return null;
+    const isoYear = parseInt(match[1], 10);
+    const week = parseInt(match[2], 10);
+
+    const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+    const jan4Day = jan4.getUTCDay() || 7;
+    const monday = new Date(jan4);
+    monday.setUTCDate(jan4.getUTCDate() - (jan4Day - 1) + (week - 1) * 7);
+
+    const sunday = new Date(monday);
+    sunday.setUTCDate(monday.getUTCDate() + 6);
+
+    return {
+        startYear: monday.getUTCFullYear(),
+        endYear: sunday.getUTCFullYear()
+    };
+}
+
+function getActiveYearRange() {
+    const nowYear = new Date().getFullYear();
+    const filterType = document.getElementById('filter-type')?.value || 'day';
+
+    if (filterType === 'day') {
+        const dayVal = document.getElementById('select-day')?.value || '';
+        const y = parseInt(dayVal.slice(0, 4), 10);
+        if (!Number.isNaN(y)) return { startYear: y, endYear: y };
+    } else if (filterType === 'month') {
+        const monthVal = document.getElementById('select-month')?.value || '';
+        const y = parseInt(monthVal.slice(0, 4), 10);
+        if (!Number.isNaN(y)) return { startYear: y, endYear: y };
+    } else if (filterType === 'year') {
+        const y = parseInt(document.getElementById('select-year')?.value || '', 10);
+        if (!Number.isNaN(y)) return { startYear: y, endYear: y };
+    } else if (filterType === 'week') {
+        const weekVal = document.getElementById('select-week')?.value || '';
+        const range = getIsoWeekYearRange(weekVal);
+        if (range) return range;
+    } else if (filterType === 'custom') {
+        const rangePicker = document.getElementById('date-range-picker');
+        const dates = rangePicker?._flatpickr?.selectedDates;
+        if (dates && dates.length === 2) {
+            const y1 = dates[0].getFullYear();
+            const y2 = dates[1].getFullYear();
+            return { startYear: Math.min(y1, y2), endYear: Math.max(y1, y2) };
+        }
+    }
+
+    return { startYear: 2024, endYear: nowYear + 1 };
+}
+
 function applyAccountCheckboxForUser(email, uid, force = false) {
     const chk1 = document.getElementById('chk-user1'); // Paolo
     const chk2 = document.getElementById('chk-user2'); // Elena
@@ -93,7 +145,7 @@ document.addEventListener('DOMContentLoaded', () => {
             locale: "it",
             onChange: function(selectedDates) {
                 if (selectedDates.length === 2) {
-                    applyFilters();
+                    loadStoricoData();
                 }
             }
         });
@@ -104,13 +156,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (filterType) {
         filterType.addEventListener('change', () => {
             updateFilterVisibility();
-            applyFilters();
+            loadStoricoData();
         });
     }
 
+    const dateInputsToReload = ['select-day', 'select-month', 'select-week', 'select-year'];
+    dateInputsToReload.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('change', loadStoricoData);
+        }
+    });
+
     const inputsToWatch = [
-        'search-input', 'filter-type', 'select-day', 'select-month', 
-        'select-week', 'select-year', 'chk-user1', 'chk-user2'
+        'search-input', 'chk-user1', 'chk-user2'
     ];
     
     inputsToWatch.forEach(id => {
@@ -245,12 +304,12 @@ async function fetchCollection(collectionName, defaultType, ownerFallback) {
 
 async function loadStoricoData() {
     try {
-        const nowYear = new Date().getFullYear();
+        const { startYear, endYear } = getActiveYearRange();
         const owners = ["paolo", "elena"];
         const names = [];
 
         owners.forEach(owner => {
-            for (let y = nowYear + 1; y >= 2024; y--) {
+            for (let y = endYear; y >= startYear; y--) {
                 names.push({ name: `movimenti_${y}_${owner}`, type: "uscita", owner });
             }
         });
